@@ -14,6 +14,7 @@ from raw_and_order.db.catalog import (
 from raw_and_order.db.copy_repository import SqlAlchemyCopyRepository
 from raw_and_order.db.favorite_repository import SqlAlchemyFavoriteRepository
 from raw_and_order.db.repository import SqlAlchemyPhotoRepository
+from raw_and_order.db.set_repository import SqlAlchemySetRepository
 from raw_and_order.db.trash_repository import SqlAlchemyTrashRepository
 from raw_and_order.schemas import (
     Annotation,
@@ -315,6 +316,21 @@ def test_favorites_only_filter(
         ["city", "sunset-ish"],
         ["person"],
     ]
+
+
+def test_in_set_filter(
+    catalog: SqlAlchemyPhotoCatalog, session_factory: sessionmaker[Session]
+) -> None:
+    assert _names(catalog, in_set=2) == []
+    sets = SqlAlchemySetRepository(session_factory)
+    when = datetime(2026, 11, 22, 9)
+    sets.set_member(Path("/photos/street.arw"), 2, True, when=when)
+    sets.set_member(Path("/photos/portrait.jpg"), 2, True, when=when)
+    sets.set_member(Path("/photos/portrait.jpg"), 5, True, when=when)
+
+    assert _names(catalog, in_set=2) == ["street.arw", "portrait.jpg"]
+    assert _names(catalog, in_set=5) == ["portrait.jpg"]
+    assert _names(catalog, in_set=0) == []
 
 
 def test_marked_for_deletion_only_filter(

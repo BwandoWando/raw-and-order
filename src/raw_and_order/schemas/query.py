@@ -42,6 +42,9 @@ class PhotoQuery(BaseModel):
     only_trashed: bool = Field(
         default=False, description="Only photos marked for deletion in the details."
     )
+    in_set: int | None = Field(
+        default=None, ge=0, le=9, description="Only photos in this set (0 to 9)."
+    )
     annotated_by: tuple[str, ...] = ()
     sort: SortOrder = SortOrder.CAPTURED_NEWEST
     page: int = Field(default=1, ge=1)
@@ -81,12 +84,19 @@ class PhotoPage(BaseModel):
 
 
 class PhotoMarks(BaseModel):
-    """Which of some photos are favorites and which are marked for deletion."""
+    """Which of some photos are favorites, marked for deletion or in sets."""
 
     model_config = ConfigDict(frozen=True)
 
     favorites: frozenset[Path] = frozenset()
     trashed: frozenset[Path] = frozenset()
+    sets: dict[Path, frozenset[int]] = Field(
+        default_factory=dict, description="Set numbers of the photos in any."
+    )
+
+    def sets_of(self, path: Path) -> frozenset[int]:
+        """The numbers of the sets holding ``path`` (empty if none)."""
+        return self.sets.get(path, frozenset())
 
 
 class FilterOptions(BaseModel):

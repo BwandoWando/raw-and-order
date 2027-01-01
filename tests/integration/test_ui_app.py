@@ -103,6 +103,7 @@ def test_gallery_lists_photos_and_all_tabs_render(app_with) -> None:  # type: ig
 
     assert [tab.label for tab in app.tabs] == [
         "Gallery",
+        "Sets",
         "Tags",
         "Failures",
         "Stats",

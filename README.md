@@ -211,7 +211,7 @@ Stop it with Ctrl+C. In VS Code, the **Streamlit UI** debug configuration in
   deletion only, tags (all of; each listed with its number of photos, e.g.
   `urban (431)`), camera, lens, capture-date range and annotating model.
   Scene, people and colour are covered by the tags. They apply to the
-  Gallery, Tags and Export tabs.
+  Gallery, Tags and Export tabs (not to Sets).
 
 - **Gallery:** a grid of square thumbnails (24 / 48 / 72 / 99 per page; the
   whole photo fits in its tile) sized so a whole page fits on one screen.
@@ -221,8 +221,9 @@ Stop it with Ctrl+C. In VS Code, the **Streamlit UI** debug configuration in
   it. The page size is kept in the URL (`?g_page_size=99`), so you can
   bookmark it. A gold star (top right) marks a favorite and a red bin
   (bottom right) a photo marked for deletion, in the same corners as in the
-  photo details; in the gallery they only show the marks, which are changed
-  in the details. Hover a photo for its file name, description, date and
+  photo details, and the numbers of the sets a photo is in show as small
+  translucent circles in the top-left corner; in the gallery they only show
+  the marks, which are changed in the details. Hover a photo for its file name, description, date and
   scene; click it to see the large preview (over a dimmed background),
   description, tags, camera and lens settings, a map when the photo has GPS,
   its SHA-256 and pHash, exact copies of it stored elsewhere ("Also stored
@@ -235,7 +236,12 @@ Stop it with Ctrl+C. In VS Code, the **Streamlit UI** debug configuration in
   photo for deletion (red); click or press again to unmark, so pressing
   Delete twice leaves it as it was. Marks go in the `trash` table, also with
   the local time; they are only marks, and no file or photo row is deleted;
-  the "Marked for deletion only" filter lists them. Step to the previous or
+  the "Marked for deletion only" filter lists them. **Ctrl+0** to **Ctrl+9**
+  put the photo in set 0 to 9, and the same keys take it out again; a photo
+  can be in several sets. Its sets show as numbers in the photo's top-left
+  corner (click one to take the photo out) and in the dialog's **Sets** tab,
+  where they can also be clicked on and off. Sets go in the `set_members`
+  table, with the local time each photo was added. Step to the previous or
   next photo on the gallery page with the buttons beside the photo (shown on
   hover) or the arrow keys. Stepping on from the last photo of a page loads
   the next page and shows its first photo; stepping back from the first
@@ -247,6 +253,11 @@ Stop it with Ctrl+C. In VS Code, the **Streamlit UI** debug configuration in
   the gallery behind moves to that page when you close it. Similar photos are labelled by pHash distance (of 64 bits):
   Identical (0–2), Very similar (3–8) and Similar (9–14); all of them share
   at least 25% of their tags.
+- **Sets:** ten numbered sets (0 to 9), like albums, except that a photo can
+  be in several. Pick a set (each button shows how many photos it holds) to
+  see its photos in the same grid as the Gallery, with the Gallery's sort and
+  page size; click one to open the details, which step through that set. The
+  sidebar filters do not apply: a set always shows all its photos.
 - **Tags:** a network of the most-used tags (20–100). Bubble size is the number
   of photos; lines join tags that often appear together (Jaccard overlap above
   the "Link strength" slider). Tags are grouped into clusters (Louvain
@@ -274,8 +285,8 @@ Stop it with Ctrl+C. In VS Code, the **Streamlit UI** debug configuration in
   neutral graphite, as in photo editors, so photos keep their true colours.
   Both themes are defined in `src/raw_and_order/ui/theme.toml`.
 
-The UI only reads photos (its only writes are the favorite star and the
-deletion mark, each in its own table), so it is safe to keep open during a
+The UI only reads photos (its only writes are the favorite star, the
+deletion mark and the sets, each in its own table), so it is safe to keep open during a
 processing run (press **Refresh data** to see new photos). It listens on `localhost` only
 and Streamlit's usage statistics are turned off (see `.streamlit/config.toml`).
 
@@ -330,7 +341,8 @@ src/raw_and_order/
 ├── llm/              provider factory, capability check, annotator, prompts
 ├── schemas/          Pydantic models shared across layers
 ├── db/               SQLAlchemy models, session, repositories (photos, copies,
-│                     failures, favorites, trash), the read-only catalog for the UI
+│                     failures, favorites, trash, sets), the read-only catalog
+│                     for the UI
 ├── analysis/         pure computations (tag network, clusters, similarity,
 │                     example photos per tag)
 ├── export/           export rows and Excel / CSV / JSON encoding
@@ -418,7 +430,7 @@ The Gallery, Tags and Export tabs and the Reset button then follow it.
 
 ## Resetting and starting from scratch
 
-This deletes every annotation, tag, hash, favorite, deletion mark and logged
+This deletes every annotation, tag, hash, favorite, deletion mark, set and logged
 failure; your photo files are not touched. Stop the UI (Ctrl+C) and any
 running `process` first, since both keep the database open.
 

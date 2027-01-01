@@ -13,7 +13,9 @@ there. The dialog loads those pages itself, so it stays open (no flicker), with
 a spinner if loading takes a moment; the gallery behind follows on the next
 full run, e.g. when the dialog closes. A star in the photo's corner marks it as
 a favorite (or the F key), and a bin in the bottom-right corner (or the Delete
-key) marks it for deletion; click or press again to unmark. Clicking the photo
+key) marks it for deletion; click or press again to unmark. Ctrl+0 to Ctrl+9
+add the photo to that set, or take it out again; its sets show as numbers in
+the top-left corner and in the Sets tab (``ui/set_marks.py``). Clicking the photo
 shows its preview full screen, on a layer over the dialog (Streamlit allows
 only one dialog at a time).
 """
@@ -44,6 +46,7 @@ from raw_and_order.ui.formatting import (
     path_digest,
 )
 from raw_and_order.ui.library import PhotoLibrary
+from raw_and_order.ui.set_marks import set_toggles, sets_panel
 
 SIMILAR_COLUMNS = 6
 TAB_HEIGHT_PX = 130  # fits a row of similar photos with captions
@@ -404,6 +407,7 @@ def open_details(path: Path, page: GalleryPage) -> None:
     st.session_state[OPEN_KEY] = True
     st.session_state[ZOOM_KEY] = False
     st.session_state.pop(PENDING_KEY, None)
+    st.session_state.pop(GALLERY_REQUEST_KEY, None)  # a page left by earlier details
 
 
 def show_details(library: PhotoLibrary) -> None:
@@ -416,10 +420,18 @@ def show_details(library: PhotoLibrary) -> None:
         _details(library)
 
 
-def take_gallery_request() -> int | None:
-    """The page the details moved to, cleared so the gallery follows once."""
-    number: int | None = st.session_state.pop(GALLERY_REQUEST_KEY, None)
-    return number
+def take_page_request(query: PhotoQuery) -> int | None:
+    """The page the details moved to, if they step through ``query``'s photos.
+
+    Cleared once taken, so the grid (the gallery's or a set's) showing
+    ``query`` follows once; a request for another grid's query is left for
+    that grid.
+    """
+    request: tuple[PhotoQuery, int] | None = st.session_state.get(GALLERY_REQUEST_KEY)
+    if request is None or request[0] != query:
+        return None
+    del st.session_state[GALLERY_REQUEST_KEY]
+    return request[1]
 
 
 def details_open() -> bool:
@@ -481,7 +493,7 @@ def _load_pending(library: PhotoLibrary) -> None:
     target: Target = st.session_state.pop(PENDING_KEY)
     page, path = follow(target, st.session_state[PAGE_KEY], library)
     st.session_state[PAGE_KEY] = page
-    st.session_state[GALLERY_REQUEST_KEY] = page.number
+    st.session_state[GALLERY_REQUEST_KEY] = (page.query, page.number)
     if path is not None:
         st.session_state[CURRENT_KEY] = str(path)
 
@@ -554,7 +566,7 @@ def _show_on_its_page(path: Path) -> None:
 
 
 def _photo(record: PhotoRecord | None, library: PhotoLibrary) -> None:
-    """The preview with its star and bin; clicking the photo shows it full screen.
+    """The preview with its star, bin and sets; a click shows it full screen.
 
     Nothing is drawn for a photo no longer in the database: ``_details``
     says so below, and a second message here would only repeat it.
@@ -569,6 +581,7 @@ def _photo(record: PhotoRecord | None, library: PhotoLibrary) -> None:
         st.button("Show full screen", key=ZOOM_IN_KEY, on_click=_zoom, args=(True,))
         _favorite_star(record.path, library)
         _trash_button(record.path, library)
+        set_toggles(record.path, library)
 
 
 def _favorite_star(path: Path, library: PhotoLibrary) -> None:
@@ -672,12 +685,14 @@ def _sections(record: PhotoRecord, query: PhotoQuery, library: PhotoLibrary) -> 
 
     ``query`` holds the gallery's filters, which the similar photos follow.
     """
-    names = ["Similar photos", "Files"]
+    names = ["Similar photos", "Sets", "Files"]
     if record.exif.gps is not None:
         names.insert(1, "Location")
     tabs = dict(zip(names, st.tabs(names), strict=True))
     with tabs["Similar photos"], _panel():
         _similar_photos(record.path, query, library)
+    with tabs["Sets"], _panel():
+        sets_panel(record.path, library)
     if "Location" in tabs:
         with tabs["Location"], _panel():
             _location(record)

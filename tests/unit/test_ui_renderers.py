@@ -7,6 +7,7 @@ from pathlib import Path
 
 from PIL import Image
 from streamlit.testing.v1 import AppTest
+from streamlit.testing.v1.element_tree import Tab as ElementTab
 
 from raw_and_order.analysis.tag_graph import build_tag_graph
 from raw_and_order.schemas import (
@@ -23,6 +24,7 @@ from raw_and_order.ui.detail import (
     BACKDROP,
     FAVORITE_OFF_KEY,
     FAVORITE_ON_KEY,
+    NEXT_KEY,
     TRASH_OFF_KEY,
     TRASH_ON_KEY,
     similar_button_key,
@@ -36,7 +38,9 @@ from raw_and_order.ui.gallery import (
     page_button_key,
 )
 from raw_and_order.ui.library import PhotoLibrary
-from raw_and_order.ui.navigation import TABS_KEY
+from raw_and_order.ui.navigation import TABS_KEY, Tab
+from raw_and_order.ui.set_marks import pills_key, set_button_key
+from raw_and_order.ui.sets import CHOSEN_SET_KEY, SETS_GRID
 from raw_and_order.ui.tags import cluster_open_key, tags_to_show
 from tests.fakes import SAMPLE_ANNOTATION, FakePhotoLibrary
 
@@ -53,6 +57,10 @@ def _record(i: int, annotation: Annotation = SAMPLE_ANNOTATION) -> PhotoRecord:
         annotated_by="fake",
         processed_at=WHEN,
     )
+
+
+def _tags_tab(app: AppTest) -> ElementTab:
+    return next(tab for tab in app.tabs if tab.label == Tab.TAGS)
 
 
 def _failure() -> FailureRecord:
@@ -145,9 +153,14 @@ def test_details_put_long_sections_in_tabs() -> None:
     app = _app(FakePhotoLibrary([_record(0), located]))
 
     app.button(key=open_button_key(_record(0).path)).click().run()
-    assert [t.label for t in app.tabs][-2:] == ["Similar photos", "Files"]
+    assert [t.label for t in app.tabs][-3:] == ["Similar photos", "Sets", "Files"]
     app.button(key=open_button_key(located.path)).click().run()
-    assert [t.label for t in app.tabs][-3:] == ["Similar photos", "Location", "Files"]
+    assert [t.label for t in app.tabs][-4:] == [
+        "Similar photos",
+        "Location",
+        "Sets",
+        "Files",
+    ]
 
 
 def test_failures_and_stats_tabs_use_the_library() -> None:
@@ -181,7 +194,7 @@ def test_tags_tab_draws_the_network_and_clusters() -> None:
     photos += [_tagged(i + 3, "sea", "sand") for i in range(3)]
     app = _app(FakePhotoLibrary(photos))
 
-    tags_tab = app.tabs[1]
+    tags_tab = _tags_tab(app)
     assert tags_tab.label == "Tags"
     assert "**city · neon · night**" in [m.value for m in tags_tab.markdown]
     assert any("5 most-used tags across 6 photos" in c.value for c in tags_tab.caption)
@@ -201,7 +214,7 @@ def test_hovering_a_tag_shows_a_grid_of_its_photos(tmp_path: Path) -> None:
     photos = [_tagged(i, "city", "night", "neon") for i in range(12)]
     app = _app(FakePhotoLibrary(_with_previews(photos, tmp_path)))
 
-    spec = json.loads(app.tabs[1].get("echarts_chart")[0].proto.spec)
+    spec = json.loads(_tags_tab(app).get("echarts_chart")[0].proto.spec)
 
     nodes = {node["name"]: node for node in spec["series"][0]["data"]}
     tooltip = nodes["city"]["tooltip"]["formatter"]
@@ -212,11 +225,11 @@ def test_hovering_a_tag_shows_a_grid_of_its_photos(tmp_path: Path) -> None:
 def test_the_tag_photos_hold_still_between_reruns(tmp_path: Path) -> None:
     photos = [_tagged(i, "city", "night") for i in range(12)]
     app = _app(FakePhotoLibrary(_with_previews(photos, tmp_path)))
-    first = app.tabs[1].get("echarts_chart")[0].proto.spec
+    first = _tags_tab(app).get("echarts_chart")[0].proto.spec
 
     app.run()
 
-    assert app.tabs[1].get("echarts_chart")[0].proto.spec == first
+    assert _tags_tab(app).get("echarts_chart")[0].proto.spec == first
 
 
 def test_cluster_cards_show_a_photo_for_each_tag_in_the_name(tmp_path: Path) -> None:
@@ -224,10 +237,10 @@ def test_cluster_cards_show_a_photo_for_each_tag_in_the_name(tmp_path: Path) -> 
     photos += [_tagged(i + 3, "sea", "sand") for i in range(3)]
     app = _app(FakePhotoLibrary(_with_previews(photos, tmp_path)))
 
-    html = "".join(h.proto.body for h in app.tabs[1].get("html"))
+    html = "".join(h.proto.body for h in _tags_tab(app).get("html"))
     alts = re.findall(r'<img src="data:image/jpeg;base64,[^"]+" alt="([^"]+)"', html)
 
-    assert not app.tabs[1].get("image")  # st.image would add a full-screen button
+    assert not _tags_tab(app).get("image")  # st.image would add a full-screen button
     assert alts == [
         "A photo tagged city",
         "A photo tagged neon",
@@ -241,14 +254,14 @@ def test_cluster_cards_without_previews_show_only_text() -> None:
     photos = [_tagged(i, "city", "night") for i in range(3)]  # previews missing
     app = _app(FakePhotoLibrary(photos))
 
-    assert "<img" not in "".join(h.proto.body for h in app.tabs[1].get("html"))
-    assert "**city · night**" in [m.value for m in app.tabs[1].markdown]
+    assert "<img" not in "".join(h.proto.body for h in _tags_tab(app).get("html"))
+    assert "**city · night**" in [m.value for m in _tags_tab(app).markdown]
 
 
 def test_tags_tab_without_tags_shows_a_hint() -> None:
     app = _app(FakePhotoLibrary([_tagged(0)]))
 
-    assert any("No tagged photos" in i.value for i in app.tabs[1].info)
+    assert any("No tagged photos" in i.value for i in _tags_tab(app).info)
 
 
 def test_tags_sliders_rebuild_the_graph() -> None:
@@ -258,7 +271,7 @@ def test_tags_sliders_rebuild_the_graph() -> None:
     app.slider(key="t_strength").set_value(0.5).run()
 
     assert not app.exception
-    assert "**a · b**" in [m.value for m in app.tabs[1].markdown]
+    assert "**a · b**" in [m.value for m in _tags_tab(app).markdown]
 
 
 def test_details_list_exact_copies() -> None:
@@ -607,3 +620,81 @@ def test_details_of_a_deleted_photo_say_so_once() -> None:
         "This photo is no longer in the database."
     ]
     assert not [i for i in app.info if "Preview file not found" in i.value]
+
+
+def _with_preview(tmp_path: Path, i: int = 0) -> PhotoRecord:
+    preview = tmp_path / f"p{i}.jpg"
+    Image.new("RGB", (40, 30), (60, 120, 200)).save(preview)
+    return _record(i).model_copy(update={"preview_path": preview})
+
+
+def test_ctrl_and_a_digit_adds_to_a_set_and_again_removes(tmp_path: Path) -> None:
+    record = _with_preview(tmp_path)
+    library = FakePhotoLibrary([record])
+    app = _app(library)
+
+    app.button(key=open_button_key(record.path)).click().run()
+    for number in range(10):  # every set has its shortcut, in or not
+        assert app.button(key=set_button_key(number, False)).proto.shortcut.lower() == (
+            f"ctrl+{number}"
+        )
+    app.button(key=set_button_key(3, False)).click().run()
+    app.button(key=set_button_key(7, False)).click().run()
+    assert library.sets_of(record.path) == {3, 7}
+
+    # The dialog stays open; the same shortcut now takes it out again.
+    assert app.button(key=set_button_key(3, True)).proto.shortcut.lower() == "ctrl+3"
+    app.button(key=set_button_key(3, True)).click().run()
+    assert library.sets_of(record.path) == {7}
+
+
+def test_the_details_sets_tab_lists_and_changes_the_sets(tmp_path: Path) -> None:
+    record = _with_preview(tmp_path)
+    library = FakePhotoLibrary([record])
+    library.sets = {record.path: {1, 4}}
+    app = _app(library)
+
+    app.button(key=open_button_key(record.path)).click().run()
+    assert any("In sets 1 and 4" in c.value for c in app.caption)
+    pills = app.button_group(key=pills_key(record.path, frozenset({1, 4})))
+    assert pills.value == [1, 4]
+    pills.set_value([4, 6]).run()
+
+    assert library.sets_of(record.path) == {4, 6}
+    assert any("In sets 4 and 6" in c.value for c in app.caption)
+
+
+def test_the_sets_tab_shows_the_chosen_set() -> None:
+    records = [_record(i) for i in range(4)]
+    library = FakePhotoLibrary(records)
+    library.sets = {records[1].path: {2}, records[3].path: {2, 5}}
+    app = _app(library)
+
+    def set_tiles() -> list[str]:
+        prefix = "thumbopen-sets-"
+        return [b.label for b in app.button if (b.key or "").startswith(prefix)]
+
+    # The first set with photos is shown, each tile naming its sets.
+    assert app.button_group(key=CHOSEN_SET_KEY).value == 2
+    assert set_tiles() == [
+        "Open details for IMG_1.DNG, in set 2",
+        "Open details for IMG_3.DNG, in sets 2 and 5",
+    ]
+    app.button_group(key=CHOSEN_SET_KEY).set_value(5).run()
+    assert set_tiles() == ["Open details for IMG_3.DNG, in sets 2 and 5"]
+    app.button_group(key=CHOSEN_SET_KEY).set_value(0).run()
+    assert set_tiles() == []
+    assert any("Set 0 is empty" in i.value for i in app.info)
+
+
+def test_details_opened_from_a_set_step_through_the_set() -> None:
+    records = [_record(i) for i in range(4)]
+    library = FakePhotoLibrary(records)
+    library.sets = {records[1].path: {2}, records[3].path: {2}}
+    app = _app(library)
+
+    app.button(key=open_button_key(records[1].path, SETS_GRID)).click().run()
+    app.button(key=NEXT_KEY).click().run()
+
+    heading = f"**{escape_markdown('IMG_3.DNG')}**"
+    assert any(m.value.startswith(heading) for m in app.markdown)

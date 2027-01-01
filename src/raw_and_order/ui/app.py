@@ -16,12 +16,14 @@ from raw_and_order.bootstrap import build_ui_library
 from raw_and_order.config import load_settings
 from raw_and_order.exceptions import RawAndOrderError
 from raw_and_order.ui.css import PINNED_MULTISELECT_BUTTONS
+from raw_and_order.ui.detail import show_details
 from raw_and_order.ui.export import render_export
 from raw_and_order.ui.failures import render_failures
 from raw_and_order.ui.filters import render_filters
 from raw_and_order.ui.gallery import render_gallery
 from raw_and_order.ui.library import PhotoLibrary
 from raw_and_order.ui.navigation import TABS_KEY, Tab
+from raw_and_order.ui.sets import render_sets
 from raw_and_order.ui.stats import render_stats
 from raw_and_order.ui.tags import render_tags
 
@@ -50,6 +52,7 @@ def main(library: PhotoLibrary) -> None:
 
     renderers: dict[Tab, Callable[[], None]] = {
         Tab.GALLERY: partial(render_gallery, filters, library),
+        Tab.SETS: partial(render_sets, library),
         Tab.TAGS: partial(render_tags, filters, library),
         Tab.FAILURES: partial(render_failures, library),
         Tab.STATS: partial(render_stats, library),
@@ -63,6 +66,12 @@ def main(library: PhotoLibrary) -> None:
                 render()
             except RawAndOrderError as exc:
                 st.error(str(exc))
+    # One fixed place, so reruns never reopen it; the Gallery and Sets tabs
+    # both open it.
+    try:
+        show_details(library)
+    except RawAndOrderError as exc:
+        st.error(str(exc))
 
 
 def run() -> None:

@@ -1,4 +1,5 @@
 import io
+import re
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,9 @@ from raw_and_order.media.thumbnails import JpegThumbnailer
 from raw_and_order.schemas.query import PAGE_SIZES
 from raw_and_order.ui.gallery import (
     CURRENT_PAGE_COLOURS,
+    GALLERY,
+    GridScope,
+    open_button_key,
     open_label,
     page_window,
     pager_css,
@@ -185,3 +189,29 @@ def test_the_tile_stylesheet_has_no_raw_angle_brackets() -> None:
 
     assert "<" not in body
     assert "data:image/svg+xml," in body  # the star and bin icons
+
+
+def test_set_numbers_show_top_left_smallest_first() -> None:
+    html = tile_marks_html(favorite=False, trashed=False, sets=frozenset({7, 0, 3}))
+
+    assert 'aria-label="In sets 0, 3 and 7"' in html
+    assert [int(n) for n in re.findall(r'class="ro-tile-set">(\d)<', html)] == [
+        0,
+        3,
+        7,
+    ]
+    assert "ro-tile-mark" not in html  # no star or bin
+
+
+def test_the_tile_label_names_the_sets() -> None:
+    assert open_label("a.jpg", True, False, frozenset({4})) == (
+        "Open details for a.jpg, favorite, in set 4"
+    )
+
+
+def test_each_grid_has_its_own_keys() -> None:
+    sets = GridScope("sets")
+
+    assert open_button_key("/p/a.jpg") != open_button_key("/p/a.jpg", sets)
+    assert open_button_key("/p/a.jpg", sets).startswith("thumbopen-sets-")
+    assert GALLERY.key("g_next") == "g_next" and sets.key("g_next") == "g_next-sets"

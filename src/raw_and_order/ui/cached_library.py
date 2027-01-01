@@ -18,6 +18,7 @@ from raw_and_order.analysis.tag_samples import sample_by_tag
 from raw_and_order.db.catalog import PhotoCatalog
 from raw_and_order.db.failure_repository import FailureRepository
 from raw_and_order.db.favorite_repository import FavoriteStore
+from raw_and_order.db.set_repository import SetStore
 from raw_and_order.db.trash_repository import TrashStore
 from raw_and_order.exceptions import PreviewError
 from raw_and_order.media.protocols import Thumbnailer
@@ -39,7 +40,7 @@ THUMBNAIL_CACHE_ENTRIES = 3000  # about 30 full pages of 99
 class CachedPhotoLibrary:
     """Reads from a catalog and a failure log, caching each answer briefly.
 
-    Favorites and deletion marks are read fresh every time, so a click shows
+    Favorites, deletion marks and sets are read fresh every time, so a click shows
     the moment it is made.
     Thumbnails, square crops and preview sizes have no expiry; they are keyed
     by the preview's modification time instead.
@@ -49,6 +50,7 @@ class CachedPhotoLibrary:
         failures: The processing-failure log.
         favorites: Which photos are favorites (the UI writes these).
         trash: Which photos are marked for deletion (the UI writes these).
+        sets: Which photos are in which sets (the UI writes these).
         thumbnailer: Shrinks previews for the gallery grid.
         cache_key: Identifies the data source (e.g. the database URL).
     """
@@ -59,6 +61,7 @@ class CachedPhotoLibrary:
         failures: FailureRepository,
         favorites: FavoriteStore,
         trash: TrashStore,
+        sets: SetStore,
         thumbnailer: Thumbnailer,
         cache_key: str,
     ) -> None:
@@ -66,6 +69,7 @@ class CachedPhotoLibrary:
         self._failures = failures
         self._favorites = favorites
         self._trash = trash
+        self._sets = sets
         self._thumbnailer = thumbnailer
         self._key = cache_key
 
@@ -148,14 +152,32 @@ class CachedPhotoLibrary:
         _forget_filtered_results()
 
     def marks(self, paths: Sequence[Path]) -> PhotoMarks:
-        """Return which of ``paths`` are favorites or marked (not cached).
+        """Return which of ``paths`` are favorites, marked or in sets (not cached).
 
-        Two queries for a whole page, read fresh like the single checks.
+        Three queries for a whole page, read fresh like the single checks.
         """
         return PhotoMarks(
             favorites=frozenset(self._favorites.favorites_among(paths)),
             trashed=frozenset(self._trash.trashed_among(paths)),
+            sets=self._sets.sets_among(paths),
         )
+
+    def sets_of(self, path: Path) -> frozenset[int]:
+        """Return the sets holding the photo at ``path`` (not cached)."""
+        return self._sets.sets_of(path)
+
+    def set_member(self, path: Path, number: int, member: bool) -> None:
+        """Add or remove the photo from a set, stamped with local time.
+
+        Cached results that follow the filters are dropped, since the Sets
+        tab searches with the ``in_set`` filter.
+        """
+        self._sets.set_member(path, number, member, when=datetime.now())
+        _forget_filtered_results()
+
+    def set_sizes(self) -> dict[int, int]:
+        """Return how many photos each set holds (not cached)."""
+        return self._sets.set_sizes()
 
     def is_trashed(self, path: Path) -> bool:
         """Return True if the photo is marked for deletion (not cached)."""
@@ -225,8 +247,9 @@ class CachedPhotoLibrary:
 def _forget_filtered_results() -> None:
     """Drop every cached answer that depends on the sidebar filters.
 
-    Called after a favorite or deletion mark changes, since the "Favorites
-    only" and "Marked for deletion only" filters read those marks.
+    Called after a favorite, deletion mark or set changes, since the
+    "Favorites only" and "Marked for deletion only" filters and the Sets tab's
+    ``in_set`` filter read them.
     """
     for cached in (_search, _tag_graph, _tag_samples, _similar_photos, _position):
         cached.clear()

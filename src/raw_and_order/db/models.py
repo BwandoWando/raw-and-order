@@ -2,7 +2,17 @@
 
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from raw_and_order.db.base import Base
@@ -114,3 +124,26 @@ class TrashRow(Base):
     )
     # Wall-clock time of this computer when it was marked; no time zone.
     trashed_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class SetMemberRow(Base):
+    """A photo placed in one of the numbered sets (0 to 9).
+
+    A photo can be in several sets at once: one row per photo and set.
+    Linked by the photo's row id, as :class:`FavoriteRow` is, for the same
+    reasons.
+    """
+
+    __tablename__ = "set_members"
+    __table_args__ = (
+        UniqueConstraint("photo_id", "set_number"),
+        CheckConstraint("set_number BETWEEN 0 AND 9", name="set_number_range"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    photo_id: Mapped[int] = mapped_column(
+        ForeignKey("photos.id", ondelete="CASCADE"), index=True
+    )
+    set_number: Mapped[int] = mapped_column(Integer, index=True)
+    # Wall-clock time of this computer when it was added; no time zone.
+    added_at: Mapped[datetime] = mapped_column(DateTime)

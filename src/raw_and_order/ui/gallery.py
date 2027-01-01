@@ -6,8 +6,12 @@ sized to fill the window. Clicking a tile opens the photo details dialog
 past either end of it, and open a similar photo on its own page. The dialog
 loads those pages itself; the gallery follows to the dialog's page on its
 next full run.
+
+The grid and pager are drawn by :func:`render_grid`, which the Sets tab uses
+too, under its own :class:`GridScope` so the two never share widget keys.
 """
 
+from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 from urllib.parse import quote
@@ -23,12 +27,12 @@ from raw_and_order.ui.detail import (
     GalleryPage,
     details_open,
     open_details,
-    show_details,
-    take_gallery_request,
+    take_page_request,
 )
-from raw_and_order.ui.formatting import path_digest, thumbnail_tooltip
+from raw_and_order.ui.formatting import path_digest, sets_label, thumbnail_tooltip
 from raw_and_order.ui.grid import grid_shape, thumbnail_px
 from raw_and_order.ui.library import PhotoLibrary
+from raw_and_order.ui.navigation import Tab, current_tab
 
 THUMB_KEY_PREFIX = "thumb-"  # container holding the image and the overlay
 # The overlay's prefix must not contain the tile's: the CSS selects tiles with
@@ -43,6 +47,7 @@ STAR_PATH = (
     "M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24"
     "l5.46 4.73L5.82 21z"
 )
+SET_CHIP_BACKGROUND = "rgba(0, 0, 0, 0.45)"  # as behind the star
 BIN_PATH = (
     "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"
 )
@@ -69,6 +74,36 @@ CURRENT_PAGE_KEY = f"{PAGE_KEY_PREFIX}current"  # the page shown, a filled circl
 PAGE_WINDOW = 10  # page numbers shown at once
 
 
+@dataclass(frozen=True)
+class GridScope:
+    """Which grid a widget belongs to, so two grids' keys never clash.
+
+    Streamlit draws every tab on every run, so the gallery's grid and the
+    Sets tab's grid exist together; each puts its ``name`` into its widget
+    keys and Session State keys. The gallery's name is empty, which keeps
+    its keys as they always were.
+
+    Attributes:
+        name: Part of every key; ``""`` for the gallery.
+    """
+
+    name: str = ""
+
+    def key(self, base: str) -> str:
+        """``base`` for the gallery, ``base-<name>`` for another grid."""
+        return f"{base}-{self.name}" if self.name else base
+
+    def infix(self) -> str:
+        """Text put after a per-photo key prefix: ``""`` or ``<name>-``.
+
+        After the prefix, not before, so the CSS prefix selectors still match.
+        """
+        return f"{self.name}-" if self.name else ""
+
+
+GALLERY = GridScope()
+
+
 class GalleryKey(StrEnum):
     """Session State keys of the gallery's controls and paging."""
 
@@ -89,7 +124,7 @@ CURRENT_PAGE_COLOURS = {  # theme: (circle, number); from ui/theme.toml
 _LABEL = '[data-testid="stMarkdownContainer"]'  # a button's text label
 
 
-def pager_css(theme_type: str | None) -> str:
+def pager_css(theme_type: str | None, scope: GridScope = GALLERY) -> str:
     """Round page buttons, the current page filled; arrows show only their icon.
 
     The arrows' labels and shortcut hints stay for screen readers.
@@ -97,11 +132,15 @@ def pager_css(theme_type: str | None) -> str:
     circle, number = CURRENT_PAGE_COLOURS.get(
         theme_type or "light", CURRENT_PAGE_COLOURS["light"]
     )
-    arrows = (keyed(GalleryKey.PREVIOUS), keyed(GalleryKey.NEXT))
+    arrows = (
+        keyed(scope.key(GalleryKey.PREVIOUS)),
+        keyed(scope.key(GalleryKey.NEXT)),
+    )
     hidden = [f"{arrow} {part}" for arrow in arrows for part in (_LABEL, "kbd")]
+    current = keyed(scope.key(CURRENT_PAGE_KEY))
     return f"""
 <style>
-{keyed(PAGER_KEY)} button {{
+{keyed(scope.key(PAGER_KEY))} button {{
     min-width: 2.25rem;
     height: 2.25rem;
     min-height: 2.25rem;
@@ -109,8 +148,8 @@ def pager_css(theme_type: str | None) -> str:
     border-radius: 999px;  /* a circle, or a pill for long numbers */
     justify-content: center;
 }}
-{keyed(CURRENT_PAGE_KEY)} button,
-{keyed(CURRENT_PAGE_KEY)} button:hover {{
+{current} button,
+{current} button:hover {{
     background: {circle};
     border-color: {circle};
     color: {number};
@@ -130,7 +169,7 @@ ROW_GAP_REM = 0.25
 LETTERBOX = "rgba(128, 128, 128, 0.12)"
 
 
-def thumbnail_css(rows: int) -> str:
+def thumbnail_css(rows: int, scope: GridScope = GALLERY) -> str:
     """CSS that sizes square tiles so ``rows`` rows fill the rest of the window.
 
     Tiles are square, as on Instagram; each photo is scaled to fit inside its
@@ -140,7 +179,8 @@ def thumbnail_css(rows: int) -> str:
     Each tile is clickable through a transparent button laid over it (see
     :func:`~raw_and_order.ui.css.clickable_tile`). Favorite and deletion
     badges sit above that button in a square frame as wide as the image, so
-    they land on its corners; clicks pass through them to the button.
+    they land on its corners; clicks pass through them to the button. The
+    numbers of the sets a photo is in sit in its top-left corner.
     """
     tile_height = (
         f"calc((100vh - {CHROME_REM}rem - {rows - 1} * {ROW_GAP_REM}rem) / {rows})"
@@ -148,7 +188,7 @@ def thumbnail_css(rows: int) -> str:
     tile = keyed_prefix(THUMB_KEY_PREFIX)
     return f"""
 <style>
-{keyed(GRID_KEY)} {{ gap: {ROW_GAP_REM}rem; }}
+{keyed(scope.key(GRID_KEY))} {{ gap: {ROW_GAP_REM}rem; }}
 {tile} img {{
     display: block;
     width: min(100%, {tile_height});
@@ -174,6 +214,7 @@ def thumbnail_css(rows: int) -> str:
     position: relative;
     width: 100%;
     aspect-ratio: 1 / 1;
+    container-type: inline-size;  /* the set numbers scale with the tile */
 }}
 .ro-tile-mark {{
     position: absolute;
@@ -195,16 +236,44 @@ def thumbnail_css(rows: int) -> str:
 .ro-tile-favorite::before {{ background-image: {icon_url(STAR_PATH, FAVORITE_GOLD)}; }}
 .ro-tile-trash {{ bottom: 5%; background: {TRASH_RED}; }}
 .ro-tile-trash::before {{ background-image: {icon_url(BIN_PATH, "#ffffff")}; }}
+/* Set numbers: translucent round chips in a row from the top-left corner,
+   wrapping before the star's corner. */
+.ro-tile-sets {{
+    position: absolute;
+    top: 5%;
+    left: 5%;
+    right: 25%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2cqw;
+}}
+.ro-tile-set {{
+    width: clamp(14px, 11cqw, 26px);
+    aspect-ratio: 1 / 1;
+    border-radius: 50%;
+    background: {SET_CHIP_BACKGROUND};
+    color: #fff;
+    font-size: clamp(9px, 7cqw, 15px);
+    font-weight: 600;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}}
 </style>
 """
 
 
-def tile_marks_html(favorite: bool, trashed: bool) -> str:
-    """The badges over a tile: a gold star, a red bin, both or neither.
+def tile_marks_html(
+    favorite: bool, trashed: bool, sets: frozenset[int] = frozenset()
+) -> str:
+    """The badges over a tile: a gold star, a red bin and the set numbers.
 
-    An empty string when the photo is neither, so nothing is drawn.
+    An empty string when the photo has none of them, so nothing is drawn.
     """
     badges = []
+    if sets:
+        badges.append(_set_chips(sets))
     if favorite:
         badges.append(_badge("ro-tile-favorite", "Favorite"))
     if trashed:
@@ -222,11 +291,24 @@ def _badge(css_class: str, label: str) -> str:
     )
 
 
-def open_label(name: str, favorite: bool, trashed: bool) -> str:
+def _set_chips(sets: frozenset[int]) -> str:
+    """The set numbers in a row, smallest first, named for screen readers."""
+    chips = "".join(f'<span class="ro-tile-set">{n}</span>' for n in sorted(sets))
+    return (
+        f'<div class="ro-tile-sets" role="img" aria-label="{sets_label(sets)}">'
+        f"{chips}</div>"
+    )
+
+
+def open_label(
+    name: str, favorite: bool, trashed: bool, sets: frozenset[int] = frozenset()
+) -> str:
     """The tile button's label, which also says how the photo is marked."""
     marks = [
         m for m, on in (("favorite", favorite), ("marked for deletion", trashed)) if on
     ]
+    if sets:
+        marks.append(sets_label(sets).lower())
     return f"Open details for {name}" + "".join(f", {m}" for m in marks)
 
 
@@ -250,20 +332,36 @@ def render_gallery(filters: PhotoQuery, library: PhotoLibrary) -> None:
         "Per page", PAGE_SIZES, key=GalleryKey.PAGE_SIZE, bind="query-params"
     )
     query = filters.model_copy(update={"sort": sort, "page_size": page_size})
-    page_number = _current_page(query, take_gallery_request())
-    result = library.search(query.model_copy(update={"page": page_number}))
-
-    if result.total == 0:
+    arrow_keys = current_tab() is Tab.GALLERY
+    if not render_grid(query, library, GALLERY, arrow_keys):
         st.info("No photos match these filters.")
-        return
+
+
+def render_grid(
+    query: PhotoQuery, library: PhotoLibrary, scope: GridScope, arrow_keys: bool
+) -> bool:
+    """Draw one page of ``query``'s photos and the pager; False if none match.
+
+    Args:
+        query: Filters, sort and page size (its page is ignored: the grid
+            keeps its own page number, back to 1 when the query changes).
+        library: Where photos, thumbnails and marks are read.
+        scope: Which grid this is, for its widget keys and page number.
+        arrow_keys: True if the left and right arrow keys turn its pages;
+            give them to one grid only, or both would turn.
+    """
+    page_number = _current_page(query, take_page_request(query), scope)
+    result = library.search(query.model_copy(update={"page": page_number}))
+    if result.total == 0:
+        return False
     first = (result.page - 1) * result.page_size + 1
     last = first + len(result.items) - 1
     st.caption(f"Showing {first}–{last} of {result.total} photos")
     page = GalleryPage.from_result(result, query)
     marks = library.marks(page.paths)  # one lookup for the whole page
-    _grid(result.items, query.page_size, page, marks, library)
-    show_details(library)  # one fixed place, so reruns never reopen it
-    _pager(page_number, result.pages)
+    _grid(result.items, query.page_size, page, marks, library, scope)
+    _pager(page_number, result.pages, scope, arrow_keys)
+    return True
 
 
 def chosen_sort(default: SortOrder) -> SortOrder:
@@ -272,19 +370,24 @@ def chosen_sort(default: SortOrder) -> SortOrder:
     return SortOrder(sort)
 
 
-def thumbnail_key(path: Path | str) -> str:
+def chosen_page_size() -> int:
+    """The page size picked in the gallery, or the first size before it is drawn."""
+    return int(st.session_state.get(GalleryKey.PAGE_SIZE, PAGE_SIZES[0]))
+
+
+def thumbnail_key(path: Path | str, scope: GridScope = GALLERY) -> str:
     """Stable key of the container around a photo's thumbnail."""
-    return f"{THUMB_KEY_PREFIX}{path_digest(path)}"
+    return f"{THUMB_KEY_PREFIX}{scope.infix()}{path_digest(path)}"
 
 
-def marks_key(path: Path | str) -> str:
+def marks_key(path: Path | str, scope: GridScope = GALLERY) -> str:
     """Stable key of the read-only badges over a photo's thumbnail."""
-    return f"{MARKS_KEY_PREFIX}{path_digest(path)}"
+    return f"{MARKS_KEY_PREFIX}{scope.infix()}{path_digest(path)}"
 
 
-def open_button_key(path: Path | str) -> str:
+def open_button_key(path: Path | str, scope: GridScope = GALLERY) -> str:
     """Stable key of the invisible button laid over a photo's thumbnail."""
-    return f"{OPEN_KEY_PREFIX}{path_digest(path)}"
+    return f"{OPEN_KEY_PREFIX}{scope.infix()}{path_digest(path)}"
 
 
 def _grid(
@@ -293,6 +396,7 @@ def _grid(
     page: GalleryPage,
     marks: PhotoMarks,
     library: PhotoLibrary,
+    scope: GridScope,
 ) -> None:
     """Thumbnails only, sized so a full page fits the window.
 
@@ -301,15 +405,15 @@ def _grid(
     """
     columns, rows = grid_shape(page_size)
     max_px = thumbnail_px(columns)
-    st.html(thumbnail_css(rows))
-    with st.container(key=GRID_KEY):
+    st.html(thumbnail_css(rows, scope))
+    with st.container(key=scope.key(GRID_KEY)):
         for start in range(0, len(items), columns):
             cells = st.columns(columns, gap="xxsmall")
             for cell, record in zip(
                 cells, items[start : start + columns], strict=False
             ):
                 with cell:
-                    _thumbnail(record, page, max_px, marks, library)
+                    _thumbnail(record, page, max_px, marks, library, scope)
 
 
 def _thumbnail(
@@ -318,36 +422,40 @@ def _thumbnail(
     max_px: int,
     marks: PhotoMarks,
     library: PhotoLibrary,
+    scope: GridScope,
 ) -> None:
     """The photo itself, clickable to open its details.
 
     Hovering shows its file name, description, capture date and scene. A
-    star or bin shows if it is a favorite or marked for deletion; those are
-    changed only in the details.
+    star or bin shows if it is a favorite or marked for deletion, and the
+    numbers of its sets show top left; those are changed only in the details.
 
     ``page`` holds the photos on this page, which the details can step through.
     """
     favorite = record.path in marks.favorites
     trashed = record.path in marks.trashed
-    with st.container(key=thumbnail_key(record.path)):
+    sets = marks.sets_of(record.path)
+    with st.container(key=thumbnail_key(record.path, scope)):
         image = library.thumbnail(record.preview_path, max_px)
         if image is None:
             st.caption("Preview missing")
         else:
             st.image(image, width="stretch")
-        if badges := tile_marks_html(favorite, trashed):
-            with st.container(key=marks_key(record.path)):
+        if badges := tile_marks_html(favorite, trashed, sets):
+            with st.container(key=marks_key(record.path, scope)):
                 st.html(badges)
         st.button(
-            open_label(record.path.name, favorite, trashed),
-            key=open_button_key(record.path),
+            open_label(record.path.name, favorite, trashed, sets),
+            key=open_button_key(record.path, scope),
             help=thumbnail_tooltip(record),
             on_click=open_details,
             args=(record.path, page),
         )
 
 
-def _current_page(query: PhotoQuery, followed: int | None = None) -> int:
+def _current_page(
+    query: PhotoQuery, followed: int | None = None, scope: GridScope = GALLERY
+) -> int:
     """Keep the page number, but go back to page 1 when the query changes.
 
     ``query`` holds the filters, sort and page size (not the page), so a
@@ -355,12 +463,13 @@ def _current_page(query: PhotoQuery, followed: int | None = None) -> int:
     the photo details moved to, if any; the gallery then shows it too.
     """
     signature = query.model_dump_json()
-    if st.session_state.get(GalleryKey.PAGE_QUERY) != signature:
-        st.session_state[GalleryKey.PAGE_QUERY] = signature
-        st.session_state[GalleryKey.PAGE] = 1
+    page_key, query_key = scope.key(GalleryKey.PAGE), scope.key(GalleryKey.PAGE_QUERY)
+    if st.session_state.get(query_key) != signature:
+        st.session_state[query_key] = signature
+        st.session_state[page_key] = 1
     elif followed is not None:
-        st.session_state[GalleryKey.PAGE] = followed
-    return int(st.session_state.get(GalleryKey.PAGE, 1))
+        st.session_state[page_key] = followed
+    return int(st.session_state.get(page_key, 1))
 
 
 def page_window(page: int, pages: int, size: int = PAGE_WINDOW) -> range:
@@ -373,80 +482,70 @@ def page_window(page: int, pages: int, size: int = PAGE_WINDOW) -> range:
     return range(first, min(pages, first + size - 1) + 1)
 
 
-def page_button_key(page: int) -> str:
+def page_button_key(page: int, scope: GridScope = GALLERY) -> str:
     """Stable key of the button for page ``page`` (not the current page)."""
-    return f"{PAGE_KEY_PREFIX}{page}"
+    return f"{PAGE_KEY_PREFIX}{scope.infix()}{page}"
 
 
-def _pager(page: int, pages: int) -> None:
+def _pager(page: int, pages: int, scope: GridScope, arrow_keys: bool) -> None:
     """Arrows either side of a row of page numbers, the current one filled.
 
-    The arrows are also the left and right arrow keys. While the photo
-    details are open the arrow keys step photos instead, so these shortcuts
-    are off then (Streamlit would fire both). A thumbnail click opens the
-    details in its callback, before the run, so that is already known here.
+    The arrows are also the left and right arrow keys if ``arrow_keys``.
+    While the photo details are open the arrow keys step photos instead, so
+    these shortcuts are off then (Streamlit would fire both). A thumbnail
+    click opens the details in its callback, before the run, so that is
+    already known here.
     """
     if pages <= 1:
         return
-    st.html(pager_css(getattr(st.context.theme, "type", None)))
-    keys_free = not details_open()
+    st.html(pager_css(getattr(st.context.theme, "type", None), scope))
+    keys_free = arrow_keys and not details_open()
     with st.container(
-        key=PAGER_KEY,
+        key=scope.key(PAGER_KEY),
         horizontal=True,
         horizontal_alignment="center",
         vertical_alignment="center",
         gap="xsmall",
     ):
-        _arrow(
-            "Previous page",
-            GalleryKey.PREVIOUS,
-            "arrow_back",
-            "Left",
-            page - 1,
-            page <= 1,
-            keys_free,
-        )
+        _arrow(GalleryKey.PREVIOUS, page - 1, page <= 1, scope, keys_free)
         for number in page_window(page, pages):
             current = number == page
             st.button(
                 str(number),
-                key=CURRENT_PAGE_KEY if current else page_button_key(number),
+                key=(
+                    scope.key(CURRENT_PAGE_KEY)
+                    if current
+                    else page_button_key(number, scope)
+                ),
                 type="primary" if current else "tertiary",
                 on_click=_go,
-                args=(number,),
+                args=(scope, number),
             )
-        _arrow(
-            "Next page",
-            GalleryKey.NEXT,
-            "arrow_forward",
-            "Right",
-            page + 1,
-            page >= pages,
-            keys_free,
-        )
+        _arrow(GalleryKey.NEXT, page + 1, page >= pages, scope, keys_free)
+
+
+_ARROWS = {  # arrow button: (label, icon, keyboard shortcut)
+    GalleryKey.PREVIOUS: ("Previous page", "arrow_back", "Left"),
+    GalleryKey.NEXT: ("Next page", "arrow_forward", "Right"),
+}
 
 
 def _arrow(
-    label: str,
-    key: str,
-    icon: str,
-    shortcut: str,
-    target: int,
-    disabled: bool,
-    keys_free: bool,
+    key: GalleryKey, target: int, disabled: bool, scope: GridScope, keys_free: bool
 ) -> None:
     """An icon-only arrow button that goes to page ``target``."""
+    label, icon, shortcut = _ARROWS[key]
     st.button(
         label,
-        key=key,
+        key=scope.key(key),
         icon=f":material/{icon}:",
         type="tertiary",
         shortcut=shortcut if keys_free else None,
         on_click=_go,
-        args=(target,),
+        args=(scope, target),
         disabled=disabled,
     )
 
 
-def _go(page: int) -> None:
-    st.session_state[GalleryKey.PAGE] = page
+def _go(scope: GridScope, page: int) -> None:
+    st.session_state[scope.key(GalleryKey.PAGE)] = page

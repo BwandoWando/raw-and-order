@@ -15,10 +15,17 @@ class Tab(StrEnum):
     """The app's tabs, in the order shown; each value is the tab's label."""
 
     GALLERY = "Gallery"
+    SETS = "Sets"
     TAGS = "Tags"
     FAILURES = "Failures"
     STATS = "Stats"
     EXPORT = "Export"
+
+
+def current_tab() -> Tab:
+    """The tab open now; the Gallery (the first tab) before any is picked."""
+    label = st.session_state.get(TABS_KEY)
+    return Tab(label) if label in set(Tab) else Tab.GALLERY
 
 
 def open_tab(tab: Tab) -> None:

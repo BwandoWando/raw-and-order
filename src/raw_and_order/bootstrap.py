@@ -20,6 +20,7 @@ from raw_and_order.db.failure_repository import SqlAlchemyFailureRepository
 from raw_and_order.db.favorite_repository import SqlAlchemyFavoriteRepository
 from raw_and_order.db.repository import SqlAlchemyPhotoRepository
 from raw_and_order.db.session import create_db_engine, create_session_factory
+from raw_and_order.db.set_repository import SqlAlchemySetRepository
 from raw_and_order.db.trash_repository import SqlAlchemyTrashRepository
 from raw_and_order.llm.annotator import LLMAnnotator
 from raw_and_order.llm.capabilities import (
@@ -217,8 +218,8 @@ def check_model(llm: LLMSettings) -> None:
 def build_ui_library(settings: Settings) -> PhotoLibrary:
     """Build the UI's cached photo library from settings.
 
-    It reads photos, the failure log, favorites and deletion marks, and
-    writes only favorites and deletion marks. The engine lives as long as
+    It reads photos, the failure log, favorites, deletion marks and sets,
+    and writes only favorites, deletion marks and sets. The engine lives as long as
     the UI process; the UI caches the result.
 
     Streamlit is imported here, not at module level, so the CLI runs
@@ -232,6 +233,7 @@ def build_ui_library(settings: Settings) -> PhotoLibrary:
         failures=SqlAlchemyFailureRepository(session_factory),
         favorites=SqlAlchemyFavoriteRepository(session_factory),
         trash=SqlAlchemyTrashRepository(session_factory),
+        sets=SqlAlchemySetRepository(session_factory),
         thumbnailer=JpegThumbnailer(),
         cache_key=settings.database_url,
     )

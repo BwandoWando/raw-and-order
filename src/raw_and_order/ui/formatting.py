@@ -130,3 +130,16 @@ MARKDOWN_SPECIAL = frozenset("\\`*_{}[]()#+-.!|~<>$:")
 def escape_markdown(text: str) -> str:
     """Show ``text`` literally in Streamlit Markdown (file names, folders)."""
     return "".join(f"\\{c}" if c in MARKDOWN_SPECIAL else c for c in text)
+
+
+def sets_label(sets: frozenset[int] | set[int]) -> str:
+    """Name the sets a photo is in: "In set 3", "In sets 1, 3 and 7".
+
+    "In no set" for none.
+    """
+    numbers = [str(n) for n in sorted(sets)]
+    if not numbers:
+        return "In no set"
+    if len(numbers) == 1:
+        return f"In set {numbers[0]}"
+    return f"In sets {', '.join(numbers[:-1])} and {numbers[-1]}"

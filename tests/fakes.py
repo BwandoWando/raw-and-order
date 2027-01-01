@@ -189,7 +189,8 @@ class FakePhotoLibrary:
 
     Search ignores sort and most filters; it pages through ``records``.
     Search, similar photos and positions follow ``file_name``, "Favorites
-    only" and "Marked for deletion only", so tests can hide a photo.
+    only", "Marked for deletion only" and ``in_set``, so tests can hide a
+    photo.
     """
 
     def __init__(
@@ -205,6 +206,7 @@ class FakePhotoLibrary:
         self._similar = similar or {}
         self.favorites: set[Path] = set()
         self.trashed: set[Path] = set()
+        self.sets: dict[Path, set[int]] = {}
         self.refreshes = 0
 
     def export_records(self, query: PhotoQuery) -> list[PhotoRecord]:
@@ -234,6 +236,7 @@ class FakePhotoLibrary:
             )
             and (not query.only_favorites or r.path in self.favorites)
             and (not query.only_trashed or r.path in self.trashed)
+            and (query.in_set is None or query.in_set in self.sets.get(r.path, ()))
         ]
 
     def filter_options(self) -> FilterOptions:
@@ -283,7 +286,22 @@ class FakePhotoLibrary:
         return PhotoMarks(
             favorites=frozenset(self.favorites & wanted),
             trashed=frozenset(self.trashed & wanted),
+            sets={p: frozenset(self.sets[p]) for p in wanted if self.sets.get(p)},
         )
+
+    def sets_of(self, path: Path) -> frozenset[int]:
+        return frozenset(self.sets.get(path, ()))
+
+    def set_member(self, path: Path, number: int, member: bool) -> None:
+        numbers = self.sets.setdefault(path, set())
+        if member:
+            numbers.add(number)
+        else:
+            numbers.discard(number)
+
+    def set_sizes(self) -> dict[int, int]:
+        sizes = Counter(number for numbers in self.sets.values() for number in numbers)
+        return dict(sizes)
 
     def set_trashed(self, path: Path, trashed: bool) -> None:
         if trashed:

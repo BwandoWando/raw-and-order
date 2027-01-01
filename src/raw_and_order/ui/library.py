@@ -2,7 +2,7 @@
 
 Renderers receive a :class:`PhotoLibrary` instead of reaching for global
 services, so tests can hand them an in-memory fake. It only reads, except
-for favorites and deletion marks, which the photo details set.
+for favorites, deletion marks and sets, which the photo details set.
 """
 
 from collections.abc import Sequence
@@ -77,7 +77,19 @@ class PhotoLibrary(Protocol):
         ...
 
     def marks(self, paths: Sequence[Path]) -> PhotoMarks:
-        """Return which of ``paths`` are favorites or marked for deletion."""
+        """Return which of ``paths`` are favorites, marked or in sets."""
+        ...
+
+    def sets_of(self, path: Path) -> frozenset[int]:
+        """Return the numbers (0 to 9) of the sets holding the photo at ``path``."""
+        ...
+
+    def set_member(self, path: Path, number: int, member: bool) -> None:
+        """Add (``member=True``) or remove the photo at ``path`` from set ``number``."""
+        ...
+
+    def set_sizes(self) -> dict[int, int]:
+        """Return how many photos each set holds; empty sets are left out."""
         ...
 
     def is_trashed(self, path: Path) -> bool:
