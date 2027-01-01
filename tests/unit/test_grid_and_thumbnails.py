@@ -9,7 +9,7 @@ from raw_and_order.db.set_repository import SET_NUMBERS
 from raw_and_order.exceptions import PreviewError
 from raw_and_order.media.thumbnails import JpegThumbnailer
 from raw_and_order.schemas.query import PAGE_SIZES
-from raw_and_order.ui.formatting import SET_KEYS, set_shortcut
+from raw_and_order.ui.formatting import SET_KEYS, set_names_label, set_shortcut
 from raw_and_order.ui.gallery import (
     CURRENT_PAGE_COLOURS,
     GALLERY,
@@ -230,3 +230,11 @@ def test_every_set_has_a_key() -> None:
     assert len(SET_KEYS) == len(SET_NUMBERS) == 16
     assert "R" not in SET_KEYS and "C" not in SET_KEYS  # Streamlit's own keys
     assert [set_shortcut(n) for n in (0, 9, 10, 15)] == ["0", "9", "q", "d"]
+
+
+def test_the_details_name_the_sets_a_photo_is_in() -> None:
+    names = {3: "Birthdays"}
+
+    assert set_names_label(set(), names) == "In no set"
+    assert set_names_label({3}, names) == "In Birthdays"
+    assert set_names_label({12, 3, 0}, names) == "In Set 0, Birthdays and Set E"

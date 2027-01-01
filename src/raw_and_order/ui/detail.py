@@ -15,9 +15,9 @@ full run, e.g. when the dialog closes. A star in the photo's corner marks it as
 a favorite (or the F key), and a bin in the bottom-right corner (or the Delete
 key) marks it for deletion; click or press again to unmark. The keys 0 to 9
 and Q W E A S D add the photo to that set, or take it out again; its sets show
-in the top-left corner and in the Sets tab (``ui/set_marks.py``). Clicking the photo
-shows its preview full screen, on a layer over the dialog (Streamlit allows
-only one dialog at a time).
+by name in the top-left corner and in the Sets tab (``ui/set_marks.py``).
+Clicking the photo shows its preview full screen, on a layer over the dialog
+(Streamlit allows only one dialog at a time).
 """
 
 from collections.abc import Sequence

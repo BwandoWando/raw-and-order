@@ -652,11 +652,13 @@ def test_a_digit_key_adds_to_a_set_and_again_removes(tmp_path: Path) -> None:
     app.button(key=set_button_key(3, True)).click().run()
     assert library.sets_of(record.path) == {7}
 
-    # A letter set: E is set 12, and its chip on the photo reads "E".
+    # A letter set: E is set 12. The chips on the photo show set names.
+    library.set_titles = {7: "Birthdays"}
     app.button(key=set_button_key(12, False)).click().run()
     assert library.sets_of(record.path) == {7, 12}
     chip = app.button(key=set_button_key(12, True))
-    assert (chip.label, chip.proto.shortcut.lower()) == ("E", "e")
+    assert (chip.label, chip.proto.shortcut.lower()) == ("Set E", "e")
+    assert app.button(key=set_button_key(7, True)).label == "Birthdays"
 
 
 def test_the_details_sets_tab_lists_and_changes_the_sets(tmp_path: Path) -> None:
@@ -666,13 +668,13 @@ def test_the_details_sets_tab_lists_and_changes_the_sets(tmp_path: Path) -> None
     app = _app(library)
 
     app.button(key=open_button_key(record.path)).click().run()
-    assert any("In sets 1 and 4" in c.value for c in app.caption)
+    assert any("In Set 1 and Set 4" in c.value for c in app.caption)
     pills = app.button_group(key=pills_key(record.path, frozenset({1, 4})))
     assert pills.value == [1, 4]
     pills.set_value([4, 6]).run()
 
     assert library.sets_of(record.path) == {4, 6}
-    assert any("In sets 4 and 6" in c.value for c in app.caption)
+    assert any("In Set 4 and Set 6" in c.value for c in app.caption)
 
 
 def _set_tabs(app: AppTest) -> dict[str, Any]:

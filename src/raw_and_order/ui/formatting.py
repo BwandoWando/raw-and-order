@@ -164,6 +164,19 @@ def sets_label(sets: frozenset[int] | set[int]) -> str:
     return f"In sets {', '.join(numbers[:-1])} and {numbers[-1]}"
 
 
+def set_names_label(sets: frozenset[int] | set[int], names: dict[int, str]) -> str:
+    """Name the sets a photo is in by name: "In Birthdays and Set Q".
+
+    Unnamed sets are "Set <key>"; "In no set" for none.
+    """
+    titles = [set_title(n, names) for n in sorted(sets)]
+    if not titles:
+        return "In no set"
+    if len(titles) == 1:
+        return f"In {titles[0]}"
+    return f"In {', '.join(titles[:-1])} and {titles[-1]}"
+
+
 def set_title(number: int, names: dict[int, str]) -> str:
     """A set's name as shown: the name given to it, else "Set <key>"."""
     return names.get(number) or f"Set {set_label(number)}"
