@@ -207,6 +207,8 @@ class FakePhotoLibrary:
         self.favorites: set[Path] = set()
         self.trashed: set[Path] = set()
         self.sets: dict[Path, set[int]] = {}
+        self.set_titles: dict[int, str] = {}
+        self.preferences: dict[str, str] = {}
         self.refreshes = 0
 
     def export_records(self, query: PhotoQuery) -> list[PhotoRecord]:
@@ -302,6 +304,21 @@ class FakePhotoLibrary:
     def set_sizes(self) -> dict[int, int]:
         sizes = Counter(number for numbers in self.sets.values() for number in numbers)
         return dict(sizes)
+
+    def set_names(self) -> dict[int, str]:
+        return dict(self.set_titles)
+
+    def rename_set(self, number: int, name: str) -> None:
+        if name.strip():
+            self.set_titles[number] = name.strip()
+        else:
+            self.set_titles.pop(number, None)
+
+    def preference(self, key: str) -> str | None:
+        return self.preferences.get(key)
+
+    def set_preference(self, key: str, value: str) -> None:
+        self.preferences[key] = value
 
     def set_trashed(self, path: Path, trashed: bool) -> None:
         if trashed:

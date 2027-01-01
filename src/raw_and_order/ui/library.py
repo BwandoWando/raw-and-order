@@ -2,7 +2,8 @@
 
 Renderers receive a :class:`PhotoLibrary` instead of reaching for global
 services, so tests can hand them an in-memory fake. It only reads, except
-for favorites, deletion marks and sets, which the photo details set.
+for favorites, deletion marks and sets (set in the photo details), set
+names (the Sets tab) and remembered choices such as the gallery's sort.
 """
 
 from collections.abc import Sequence
@@ -90,6 +91,22 @@ class PhotoLibrary(Protocol):
 
     def set_sizes(self) -> dict[int, int]:
         """Return how many photos each set holds; empty sets are left out."""
+        ...
+
+    def set_names(self) -> dict[int, str]:
+        """Return the names given to sets; unnamed sets are left out."""
+        ...
+
+    def rename_set(self, number: int, name: str) -> None:
+        """Name set ``number``; a blank name takes its name away."""
+        ...
+
+    def preference(self, key: str) -> str | None:
+        """Return the remembered choice saved under ``key``, or ``None``."""
+        ...
+
+    def set_preference(self, key: str, value: str) -> None:
+        """Remember ``value`` under ``key`` across reloads and restarts."""
         ...
 
     def is_trashed(self, path: Path) -> bool:

@@ -147,3 +147,28 @@ class SetMemberRow(Base):
     set_number: Mapped[int] = mapped_column(Integer, index=True)
     # Wall-clock time of this computer when it was added; no time zone.
     added_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class SetNameRow(Base):
+    """The name given to one of the numbered sets; unnamed sets have no row."""
+
+    __tablename__ = "set_names"
+    __table_args__ = (
+        CheckConstraint("set_number BETWEEN 0 AND 9", name="set_number_range"),
+    )
+
+    set_number: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+
+
+class PreferenceRow(Base):
+    """One remembered UI choice, e.g. the gallery's sort order.
+
+    Kept in the database, not the browser, so it outlasts a reload or a
+    restart of the UI.
+    """
+
+    __tablename__ = "preferences"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str] = mapped_column(String(256))

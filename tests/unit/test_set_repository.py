@@ -109,3 +109,24 @@ def test_sets_among_and_sizes(sets: SqlAlchemySetRepository) -> None:
     assert sets.sets_among([unknown]) == {}
     assert sets.sets_among([]) == {}
     assert sets.set_sizes() == {1: 2, 9: 1}
+
+
+def test_sets_can_be_named_renamed_and_unnamed(
+    sets: SqlAlchemySetRepository,
+) -> None:
+    assert sets.set_names() == {}
+
+    sets.rename_set(2, "  Birthdays ")
+    sets.rename_set(5, "Trips")
+    sets.rename_set(2, "Family")
+    assert sets.set_names() == {2: "Family", 5: "Trips"}
+
+    sets.rename_set(5, "   ")  # blank: back to "Set 5"
+    assert sets.set_names() == {2: "Family"}
+
+
+def test_set_names_are_checked(sets: SqlAlchemySetRepository) -> None:
+    with pytest.raises(PersistenceError, match="sets are 0 to 9"):
+        sets.rename_set(10, "Nope")
+    with pytest.raises(PersistenceError, match="at most 100"):
+        sets.rename_set(1, "x" * 101)

@@ -18,7 +18,7 @@ from raw_and_order.schemas import (
     PhotoRecord,
     SceneType,
 )
-from raw_and_order.schemas.query import SimilarPhoto
+from raw_and_order.schemas.query import SimilarPhoto, SortOrder
 from raw_and_order.ui.css import PINNED_MULTISELECT_BUTTONS
 from raw_and_order.ui.detail import (
     BACKDROP,
@@ -33,6 +33,8 @@ from raw_and_order.ui.filters import FilterKey
 from raw_and_order.ui.formatting import escape_markdown
 from raw_and_order.ui.gallery import (
     CURRENT_PAGE_KEY,
+    PAGE_SIZE_PREFERENCE,
+    SORT_PREFERENCE,
     GalleryKey,
     open_button_key,
     page_button_key,
@@ -40,7 +42,7 @@ from raw_and_order.ui.gallery import (
 from raw_and_order.ui.library import PhotoLibrary
 from raw_and_order.ui.navigation import TABS_KEY, Tab
 from raw_and_order.ui.set_marks import pills_key, set_button_key
-from raw_and_order.ui.sets import CHOSEN_SET_KEY, SETS_GRID
+from raw_and_order.ui.sets import CHOSEN_SET_KEY, SETS_GRID, name_key
 from raw_and_order.ui.tags import cluster_open_key, tags_to_show
 from tests.fakes import SAMPLE_ANNOTATION, FakePhotoLibrary
 
@@ -675,16 +677,59 @@ def test_the_sets_tab_shows_the_chosen_set() -> None:
         return [b.label for b in app.button if (b.key or "").startswith(prefix)]
 
     # The first set with photos is shown, each tile naming its sets.
-    assert app.button_group(key=CHOSEN_SET_KEY).value == 2
+    assert app.radio(key=CHOSEN_SET_KEY).value == 2
     assert set_tiles() == [
         "Open details for IMG_1.DNG, in set 2",
         "Open details for IMG_3.DNG, in sets 2 and 5",
     ]
-    app.button_group(key=CHOSEN_SET_KEY).set_value(5).run()
+    app.radio(key=CHOSEN_SET_KEY).set_value(5).run()
     assert set_tiles() == ["Open details for IMG_3.DNG, in sets 2 and 5"]
-    app.button_group(key=CHOSEN_SET_KEY).set_value(0).run()
+    app.radio(key=CHOSEN_SET_KEY).set_value(0).run()
     assert set_tiles() == []
     assert any("Set 0 is empty" in i.value for i in app.info)
+
+
+def test_sets_are_listed_with_their_names_and_can_be_renamed() -> None:
+    records = [_record(i) for i in range(2)]
+    library = FakePhotoLibrary(records)
+    library.sets = {records[0].path: {3}}
+    app = _app(library)
+
+    options = app.radio(key=CHOSEN_SET_KEY).options
+    assert options[0] == "Set 0 :gray[· 0]"
+    assert options[3] == "Set 3 :gray[· 1]"
+
+    app.text_input(key=name_key(3)).input("  Birthdays ").run()
+    assert library.set_names() == {3: "Birthdays"}
+    assert app.radio(key=CHOSEN_SET_KEY).options[3] == ("Birthdays :gray[· set 3 · 1]")
+
+    app.text_input(key=name_key(3)).input("").run()  # blank: back to "Set 3"
+    assert library.set_names() == {}
+
+
+def test_the_gallery_remembers_the_last_sort_and_page_size() -> None:
+    library = FakePhotoLibrary([_record(i) for i in range(3)])
+    app = _app(library)
+
+    app.selectbox(key=GalleryKey.SORT).select(SortOrder.CAPTURED_OLDEST).run()
+    app.selectbox(key=GalleryKey.PAGE_SIZE).select(72).run()
+    assert library.preferences == {
+        SORT_PREFERENCE: "captured_oldest",
+        PAGE_SIZE_PREFERENCE: "72",
+    }
+
+    reopened = _app(library)  # a new browser session starts as last chosen
+    assert reopened.selectbox(key=GalleryKey.SORT).value == SortOrder.CAPTURED_OLDEST
+    assert reopened.selectbox(key=GalleryKey.PAGE_SIZE).value == 72
+
+
+def test_remembered_choices_no_longer_offered_are_ignored() -> None:
+    library = FakePhotoLibrary([_record(0)])
+    library.preferences = {SORT_PREFERENCE: "by_colour", PAGE_SIZE_PREFERENCE: "7"}
+    app = _app(library)
+
+    assert app.selectbox(key=GalleryKey.SORT).value == SortOrder.CAPTURED_NEWEST
+    assert app.selectbox(key=GalleryKey.PAGE_SIZE).value == 24
 
 
 def test_details_opened_from_a_set_step_through_the_set() -> None:

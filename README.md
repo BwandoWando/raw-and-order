@@ -218,8 +218,10 @@ Stop it with Ctrl+C. In VS Code, the **Streamlit UI** debug configuration in
   Below it, the pager shows ten page numbers around the current one (filled),
   between previous and next arrows (also the left and right arrow keys).
   Tiles shrink as the page size grows and follow the window when you resize
-  it. The page size is kept in the URL (`?g_page_size=99`), so you can
-  bookmark it. A gold star (top right) marks a favorite and a red bin
+  it. The sort and page size you last picked are remembered (in the
+  `preferences` table), so they survive a reload or a restart; the page size
+  is also kept in the URL (`?g_page_size=99`), so you can bookmark it, and a
+  size in the URL wins. A gold star (top right) marks a favorite and a red bin
   (bottom right) a photo marked for deletion, in the same corners as in the
   photo details, and the numbers of the sets a photo is in show as small
   translucent circles in the top-left corner; in the gallery they only show
@@ -254,10 +256,14 @@ Stop it with Ctrl+C. In VS Code, the **Streamlit UI** debug configuration in
   Identical (0–2), Very similar (3–8) and Similar (9–14); all of them share
   at least 25% of their tags.
 - **Sets:** ten numbered sets (0 to 9), like albums, except that a photo can
-  be in several. Pick a set (each button shows how many photos it holds) to
-  see its photos in the same grid as the Gallery, with the Gallery's sort and
-  page size; click one to open the details, which step through that set. The
-  sidebar filters do not apply: a set always shows all its photos.
+  be in several. The view is split: the sets are listed on the left, each
+  with its name and how many photos it holds; pick one to see its photos on
+  the right, in the same grid as the Gallery, with the Gallery's sort and
+  page size. Click one to open the details, which step through that set.
+  Rename a set in the **Name** box above its photos (press Enter; clear it
+  to go back to "Set 3"); names are kept in the `set_names` table and shown
+  in the photo details too. The sidebar filters do not apply: a set always
+  shows all its photos.
 - **Tags:** a network of the most-used tags (20–100). Bubble size is the number
   of photos; lines join tags that often appear together (Jaccard overlap above
   the "Link strength" slider). Tags are grouped into clusters (Louvain
@@ -286,7 +292,8 @@ Stop it with Ctrl+C. In VS Code, the **Streamlit UI** debug configuration in
   Both themes are defined in `src/raw_and_order/ui/theme.toml`.
 
 The UI only reads photos (its only writes are the favorite star, the
-deletion mark and the sets, each in its own table), so it is safe to keep open during a
+deletion mark, the sets and their names, and the remembered sort and page
+size, each in its own table), so it is safe to keep open during a
 processing run (press **Refresh data** to see new photos). It listens on `localhost` only
 and Streamlit's usage statistics are turned off (see `.streamlit/config.toml`).
 

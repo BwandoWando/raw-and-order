@@ -18,6 +18,7 @@ from raw_and_order.analysis.tag_samples import sample_by_tag
 from raw_and_order.db.catalog import PhotoCatalog
 from raw_and_order.db.failure_repository import FailureRepository
 from raw_and_order.db.favorite_repository import FavoriteStore
+from raw_and_order.db.preference_repository import PreferenceStore
 from raw_and_order.db.set_repository import SetStore
 from raw_and_order.db.trash_repository import TrashStore
 from raw_and_order.exceptions import PreviewError
@@ -50,7 +51,9 @@ class CachedPhotoLibrary:
         failures: The processing-failure log.
         favorites: Which photos are favorites (the UI writes these).
         trash: Which photos are marked for deletion (the UI writes these).
-        sets: Which photos are in which sets (the UI writes these).
+        sets: Which photos are in which sets, and set names (the UI writes
+            these).
+        preferences: Remembered UI choices (the UI writes these).
         thumbnailer: Shrinks previews for the gallery grid.
         cache_key: Identifies the data source (e.g. the database URL).
     """
@@ -62,6 +65,7 @@ class CachedPhotoLibrary:
         favorites: FavoriteStore,
         trash: TrashStore,
         sets: SetStore,
+        preferences: PreferenceStore,
         thumbnailer: Thumbnailer,
         cache_key: str,
     ) -> None:
@@ -70,6 +74,7 @@ class CachedPhotoLibrary:
         self._favorites = favorites
         self._trash = trash
         self._sets = sets
+        self._preferences = preferences
         self._thumbnailer = thumbnailer
         self._key = cache_key
 
@@ -178,6 +183,22 @@ class CachedPhotoLibrary:
     def set_sizes(self) -> dict[int, int]:
         """Return how many photos each set holds (not cached)."""
         return self._sets.set_sizes()
+
+    def set_names(self) -> dict[int, str]:
+        """Return the names given to sets (not cached)."""
+        return self._sets.set_names()
+
+    def rename_set(self, number: int, name: str) -> None:
+        """Name set ``number``; a blank name takes its name away."""
+        self._sets.rename_set(number, name)
+
+    def preference(self, key: str) -> str | None:
+        """Return the remembered choice saved under ``key`` (not cached)."""
+        return self._preferences.preference(key)
+
+    def set_preference(self, key: str, value: str) -> None:
+        """Remember ``value`` under ``key``."""
+        self._preferences.set_preference(key, value)
 
     def is_trashed(self, path: Path) -> bool:
         """Return True if the photo is marked for deletion (not cached)."""

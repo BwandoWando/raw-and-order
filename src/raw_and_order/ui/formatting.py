@@ -143,3 +143,8 @@ def sets_label(sets: frozenset[int] | set[int]) -> str:
     if len(numbers) == 1:
         return f"In set {numbers[0]}"
     return f"In sets {', '.join(numbers[:-1])} and {numbers[-1]}"
+
+
+def set_title(number: int, names: dict[int, str]) -> str:
+    """A set's name as shown: the name given to it, else "Set <number>"."""
+    return names.get(number) or f"Set {number}"

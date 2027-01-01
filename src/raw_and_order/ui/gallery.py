@@ -319,22 +319,64 @@ SORT_LABELS = {
 }
 
 
+# Preference keys (PhotoLibrary.preference) of the remembered sort and size.
+SORT_PREFERENCE = "gallery.sort"
+PAGE_SIZE_PREFERENCE = "gallery.page_size"
+
+
 def render_gallery(filters: PhotoQuery, library: PhotoLibrary) -> None:
-    """Draw the gallery for the given filters."""
+    """Draw the gallery for the given filters.
+
+    The sort and page size start as last chosen (kept in the database), and
+    each new choice is remembered; a page size in the URL wins over it.
+    """
+    restore_choices(library)
     sort_col, size_col, _ = st.columns([2, 1, 3])
     sort = sort_col.selectbox(
         "Sort",
         list(SORT_LABELS),
         format_func=SORT_LABELS.__getitem__,
         key=GalleryKey.SORT,
+        on_change=_remember,
+        args=(library, GalleryKey.SORT, SORT_PREFERENCE),
     )
     page_size = size_col.selectbox(
-        "Per page", PAGE_SIZES, key=GalleryKey.PAGE_SIZE, bind="query-params"
+        "Per page",
+        PAGE_SIZES,
+        key=GalleryKey.PAGE_SIZE,
+        bind="query-params",
+        on_change=_remember,
+        args=(library, GalleryKey.PAGE_SIZE, PAGE_SIZE_PREFERENCE),
     )
     query = filters.model_copy(update={"sort": sort, "page_size": page_size})
     arrow_keys = current_tab() is Tab.GALLERY
     if not render_grid(query, library, GALLERY, arrow_keys):
         st.info("No photos match these filters.")
+
+
+def restore_choices(library: PhotoLibrary) -> None:
+    """Start the sort and page size at the remembered choices, once a session.
+
+    Only before the controls hold a value, so a choice made in this session
+    stays; a page size in the URL (``?g_page_size=``) is left to win.
+    Remembered values that are no longer offered are ignored.
+    """
+    if GalleryKey.SORT not in st.session_state:
+        sort = library.preference(SORT_PREFERENCE)
+        if sort in set(SortOrder):
+            st.session_state[GalleryKey.SORT] = SortOrder(sort)
+    if (
+        GalleryKey.PAGE_SIZE not in st.session_state
+        and GalleryKey.PAGE_SIZE not in st.query_params
+    ):
+        size = library.preference(PAGE_SIZE_PREFERENCE)
+        if size is not None and size.isdigit() and int(size) in PAGE_SIZES:
+            st.session_state[GalleryKey.PAGE_SIZE] = int(size)
+
+
+def _remember(library: PhotoLibrary, key: str, preference: str) -> None:
+    """Save the control ``key``'s new value as the preference ``preference``."""
+    library.set_preference(preference, str(st.session_state[key]))
 
 
 def render_grid(

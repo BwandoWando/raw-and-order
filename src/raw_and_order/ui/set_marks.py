@@ -16,7 +16,7 @@ import streamlit as st
 
 from raw_and_order.db.set_repository import SET_NUMBERS
 from raw_and_order.ui.css import keyed, keyed_prefix, visually_hidden
-from raw_and_order.ui.formatting import path_digest, sets_label
+from raw_and_order.ui.formatting import path_digest, set_title, sets_label
 from raw_and_order.ui.library import PhotoLibrary
 
 SETS_KEY = "detail-sets"  # the row of set buttons over the photo
@@ -85,19 +85,23 @@ def set_toggles(path: Path, library: PhotoLibrary) -> None:
     are hidden (only their shortcuts work), so the corner stays clear.
     """
     member_of = library.sets_of(path)
+    names = library.set_names()
     st.html(SET_CSS)
     with st.container(key=SETS_KEY, horizontal=True, gap="xxsmall"):
         for number in SET_NUMBERS:
-            _set_button(path, number, number in member_of, library)
+            title = set_title(number, names)
+            _set_button(path, number, title, number in member_of, library)
 
 
-def _set_button(path: Path, number: int, member: bool, library: PhotoLibrary) -> None:
+def _set_button(
+    path: Path, number: int, title: str, member: bool, library: PhotoLibrary
+) -> None:
     """Set ``number``'s button: removes the photo if in it, else adds it."""
     action = "Remove from" if member else "Add to"
     st.button(
         str(number),
         key=set_button_key(number, member),
-        help=f"{action} set {number} ({set_shortcut(number)})",
+        help=f"{action} {title} ({set_shortcut(number)})",
         shortcut=set_shortcut(number),
         on_click=library.set_member,
         args=(path, number, not member),
@@ -111,13 +115,14 @@ def sets_panel(path: Path, library: PhotoLibrary) -> None:
     shortcuts redraws them rather than leaving them stale.
     """
     member_of = library.sets_of(path)
+    names = library.set_names()
     key = pills_key(path, member_of)
     st.pills(
         "Sets",
         list(SET_NUMBERS),
         selection_mode="multi",
         default=sorted(member_of),
-        format_func=lambda n: f"Set {n}",
+        format_func=lambda n: set_title(n, names),
         key=key,
         on_change=_apply_pills,
         args=(path, member_of, key, library),
