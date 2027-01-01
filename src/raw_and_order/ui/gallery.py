@@ -29,7 +29,12 @@ from raw_and_order.ui.detail import (
     open_details,
     take_page_request,
 )
-from raw_and_order.ui.formatting import path_digest, sets_label, thumbnail_tooltip
+from raw_and_order.ui.formatting import (
+    path_digest,
+    set_label,
+    sets_label,
+    thumbnail_tooltip,
+)
 from raw_and_order.ui.grid import grid_shape, thumbnail_px
 from raw_and_order.ui.library import PhotoLibrary
 from raw_and_order.ui.navigation import Tab, current_tab
@@ -293,7 +298,9 @@ def _badge(css_class: str, label: str) -> str:
 
 def _set_chips(sets: frozenset[int]) -> str:
     """The set numbers in a row, smallest first, named for screen readers."""
-    chips = "".join(f'<span class="ro-tile-set">{n}</span>' for n in sorted(sets))
+    chips = "".join(
+        f'<span class="ro-tile-set">{set_label(n)}</span>' for n in sorted(sets)
+    )
     return (
         f'<div class="ro-tile-sets" role="img" aria-label="{sets_label(sets)}">'
         f"{chips}</div>"

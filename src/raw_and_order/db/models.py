@@ -127,7 +127,7 @@ class TrashRow(Base):
 
 
 class SetMemberRow(Base):
-    """A photo placed in one of the numbered sets (0 to 9).
+    """A photo placed in one of the numbered sets (0 to 15).
 
     A photo can be in several sets at once: one row per photo and set.
     Linked by the photo's row id, as :class:`FavoriteRow` is, for the same
@@ -137,7 +137,7 @@ class SetMemberRow(Base):
     __tablename__ = "set_members"
     __table_args__ = (
         UniqueConstraint("photo_id", "set_number"),
-        CheckConstraint("set_number BETWEEN 0 AND 9", name="set_number_range"),
+        CheckConstraint("set_number BETWEEN 0 AND 15", name="set_number_range"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -157,7 +157,7 @@ class SetDetailRow(Base):
 
     __tablename__ = "set_details"
     __table_args__ = (
-        CheckConstraint("set_number BETWEEN 0 AND 9", name="set_number_range"),
+        CheckConstraint("set_number BETWEEN 0 AND 15", name="set_number_range"),
     )
 
     set_number: Mapped[int] = mapped_column(Integer, primary_key=True)

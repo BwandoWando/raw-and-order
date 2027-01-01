@@ -74,9 +74,9 @@ def test_adding_again_keeps_the_first_time(
     assert _stored(session_factory) == [(3, MORNING)]
 
 
-@pytest.mark.parametrize("number", [-1, 10])
-def test_only_sets_0_to_9_exist(sets: SqlAlchemySetRepository, number: int) -> None:
-    with pytest.raises(PersistenceError, match="sets are 0 to 9"):
+@pytest.mark.parametrize("number", [-1, 16])
+def test_only_sets_0_to_15_exist(sets: SqlAlchemySetRepository, number: int) -> None:
+    with pytest.raises(PersistenceError, match="sets are 0 to 15"):
         sets.set_member(FIRST, number, True, when=MORNING)
 
 
@@ -126,8 +126,8 @@ def test_sets_can_be_named_renamed_and_unnamed(
 
 
 def test_set_names_are_checked(sets: SqlAlchemySetRepository) -> None:
-    with pytest.raises(PersistenceError, match="sets are 0 to 9"):
-        sets.rename_set(10, "Nope")
+    with pytest.raises(PersistenceError, match="sets are 0 to 15"):
+        sets.rename_set(16, "Nope")
     with pytest.raises(PersistenceError, match="at most 100"):
         sets.rename_set(1, "x" * 101)
 

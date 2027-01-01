@@ -1,7 +1,7 @@
-"""Set membership in the photo details: Alt+0 to Alt+9, and the Sets panel.
+"""Set membership in the photo details: one key per set, and the Sets panel.
 
-Over the photo's top-left corner, one button per set (0 to 9) adds the photo
-to that set or removes it, also by Alt and the set's digit. The sets the
+Over the photo's top-left corner, one button per set adds the photo to that
+set or removes it, also by the set's key (0 to 9, then Q W E A S D). The sets the
 photo is in show there as round numbers (a click removes it); the others'
 buttons are hidden but keep their shortcuts. They sit on the photo, not in
 a details tab, so the shortcuts work whichever tab is open.
@@ -16,7 +16,13 @@ import streamlit as st
 
 from raw_and_order.db.set_repository import SET_NUMBERS
 from raw_and_order.ui.css import keyed, keyed_prefix, visually_hidden
-from raw_and_order.ui.formatting import path_digest, set_title, sets_label
+from raw_and_order.ui.formatting import (
+    path_digest,
+    set_label,
+    set_shortcut,
+    set_title,
+    sets_label,
+)
 from raw_and_order.ui.library import PhotoLibrary
 
 SETS_KEY = "detail-sets"  # the row of set buttons over the photo
@@ -73,13 +79,8 @@ SET_CSS = f"""
 """
 
 
-def set_shortcut(number: int) -> str:
-    """The keyboard shortcut of set ``number``: Alt and its digit."""
-    return f"Alt+{number}"
-
-
 def set_toggles(path: Path, library: PhotoLibrary) -> None:
-    """One button per set over the photo: Alt+<digit>, or a click, toggles it.
+    """One button per set over the photo: its key, or a click, toggles it.
 
     Buttons of the sets the photo is in show as round numbers; the others
     are hidden (only their shortcuts work), so the corner stays clear.
@@ -99,9 +100,9 @@ def _set_button(
     """Set ``number``'s button: removes the photo if in it, else adds it."""
     action = "Remove from" if member else "Add to"
     st.button(
-        str(number),
+        set_label(number),
         key=set_button_key(number, member),
-        help=f"{action} {title} ({set_shortcut(number)})",
+        help=f"{action} {title} ({set_label(number)} key)",
         shortcut=set_shortcut(number),
         on_click=library.set_member,
         args=(path, number, not member),
@@ -129,7 +130,7 @@ def sets_panel(path: Path, library: PhotoLibrary) -> None:
         label_visibility="collapsed",
     )
     st.caption(
-        f"{sets_label(member_of)}. Press Alt+0 to Alt+9 to add this photo to "
+        f"{sets_label(member_of)}. Press 0 to 9 or Q W E A S D to add this photo to "
         "a set; press it again to remove it."
     )
 

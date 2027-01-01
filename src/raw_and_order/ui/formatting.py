@@ -132,12 +132,31 @@ def escape_markdown(text: str) -> str:
     return "".join(f"\\{c}" if c in MARKDOWN_SPECIAL else c for c in text)
 
 
+# The key that adds a photo to each set (set 0 to 15), also its label. R is
+# not among them: Streamlit keeps R (rerun) and C (clear cache) for itself.
+SET_KEYS = "0123456789QWEASD"
+
+
+def set_label(number: int) -> str:
+    """Set ``number``'s key as shown: "3" for set 3, "Q" for set 10."""
+    return SET_KEYS[number]
+
+
+def set_shortcut(number: int) -> str:
+    """Set ``number``'s keyboard shortcut: its key alone, e.g. "3" or "q".
+
+    Plain keys, as Chrome keeps Ctrl+digit and (on Linux) Alt+digit for
+    switching tabs.
+    """
+    return set_label(number).lower()
+
+
 def sets_label(sets: frozenset[int] | set[int]) -> str:
-    """Name the sets a photo is in: "In set 3", "In sets 1, 3 and 7".
+    """Name the sets a photo is in: "In set 3", "In sets 1, 3 and Q".
 
     "In no set" for none.
     """
-    numbers = [str(n) for n in sorted(sets)]
+    numbers = [set_label(n) for n in sorted(sets)]
     if not numbers:
         return "In no set"
     if len(numbers) == 1:
@@ -146,5 +165,5 @@ def sets_label(sets: frozenset[int] | set[int]) -> str:
 
 
 def set_title(number: int, names: dict[int, str]) -> str:
-    """A set's name as shown: the name given to it, else "Set <number>"."""
-    return names.get(number) or f"Set {number}"
+    """A set's name as shown: the name given to it, else "Set <key>"."""
+    return names.get(number) or f"Set {set_label(number)}"

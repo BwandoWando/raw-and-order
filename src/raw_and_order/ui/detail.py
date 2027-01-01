@@ -13,9 +13,9 @@ there. The dialog loads those pages itself, so it stays open (no flicker), with
 a spinner if loading takes a moment; the gallery behind follows on the next
 full run, e.g. when the dialog closes. A star in the photo's corner marks it as
 a favorite (or the F key), and a bin in the bottom-right corner (or the Delete
-key) marks it for deletion; click or press again to unmark. Alt+0 to Alt+9
-add the photo to that set, or take it out again; its sets show as numbers in
-the top-left corner and in the Sets tab (``ui/set_marks.py``). Clicking the photo
+key) marks it for deletion; click or press again to unmark. The keys 0 to 9
+and Q W E A S D add the photo to that set, or take it out again; its sets show
+in the top-left corner and in the Sets tab (``ui/set_marks.py``). Clicking the photo
 shows its preview full screen, on a layer over the dialog (Streamlit allows
 only one dialog at a time).
 """

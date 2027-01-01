@@ -82,7 +82,7 @@ class PhotoLibrary(Protocol):
         ...
 
     def sets_of(self, path: Path) -> frozenset[int]:
-        """Return the numbers (0 to 9) of the sets holding the photo at ``path``."""
+        """Return the numbers (0 to 15) of the sets holding the photo at ``path``."""
         ...
 
     def set_member(self, path: Path, number: int, member: bool) -> None:

@@ -1,7 +1,7 @@
-"""Sets: ten numbered groups (0 to 9) that photos are placed in.
+"""Sets: sixteen numbered groups (0 to 15) that photos are placed in.
 
 Like albums, except that one photo can be in several sets at once. The photo
-details add and remove photos (Alt+0 to Alt+9); the Sets tab shows each
+details add and remove photos (one key per set); the Sets tab shows each
 set and renames it; the catalog's ``in_set`` filter reads the same
 ``set_members`` table. Names and descriptions live in ``set_details``; an
 unnamed set is just "Set <n>".
@@ -20,7 +20,7 @@ from raw_and_order.db.errors import database_errors
 from raw_and_order.db.models import PhotoRow, SetDetailRow, SetMemberRow
 from raw_and_order.exceptions import PersistenceError
 
-SET_NUMBERS = range(10)  # the sets, 0 to 9, one per digit key
+SET_NUMBERS = range(16)  # the sets, 0 to 15; each has a key (ui/formatting.py)
 MAX_NAME_LENGTH = 100  # the set_details.name column's size
 MAX_DESCRIPTION_LENGTH = 2000
 
@@ -86,7 +86,7 @@ class SqlAlchemySetRepository:
         """Add or remove the photo; repeating either does nothing.
 
         Raises:
-            PersistenceError: If ``number`` is not 0 to 9, the photo is not
+            PersistenceError: If ``number`` is not 0 to 15, the photo is not
                 stored or the write fails.
         """
         _check_number(number)
@@ -154,7 +154,7 @@ class SqlAlchemySetRepository:
         """Name set ``number``, trimmed; a blank name takes its name away.
 
         Raises:
-            PersistenceError: If ``number`` is not 0 to 9, the name is longer
+            PersistenceError: If ``number`` is not 0 to 15, the name is longer
                 than :data:`MAX_NAME_LENGTH` or the write fails.
         """
         self._update(number, name=_trimmed(name, MAX_NAME_LENGTH, "name"))
@@ -178,7 +178,7 @@ class SqlAlchemySetRepository:
         """Give set ``number`` a description, trimmed; a blank one removes it.
 
         Raises:
-            PersistenceError: If ``number`` is not 0 to 9, the description is
+            PersistenceError: If ``number`` is not 0 to 15, the description is
                 longer than :data:`MAX_DESCRIPTION_LENGTH` or the write fails.
         """
         text = _trimmed(description, MAX_DESCRIPTION_LENGTH, "description")
@@ -220,9 +220,9 @@ def _remove(session: Session, photo_id: int, number: int) -> None:
 
 
 def _check_number(number: int) -> None:
-    """Raise if ``number`` is not one of the sets (0 to 9)."""
+    """Raise if ``number`` is not one of the sets (0 to 15)."""
     if number not in SET_NUMBERS:
-        raise PersistenceError(f"There is no set {number}; sets are 0 to 9")
+        raise PersistenceError(f"There is no set {number}; sets are 0 to 15")
 
 
 def _trimmed(text: str, limit: int, what: str) -> str | None:

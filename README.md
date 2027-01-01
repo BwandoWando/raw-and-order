@@ -238,9 +238,10 @@ Stop it with Ctrl+C. In VS Code, the **Streamlit UI** debug configuration in
   photo for deletion (red); click or press again to unmark, so pressing
   Delete twice leaves it as it was. Marks go in the `trash` table, also with
   the local time; they are only marks, and no file or photo row is deleted;
-  the "Marked for deletion only" filter lists them. **Alt+0** to **Alt+9**
-  put the photo in set 0 to 9, and the same keys take it out again; a photo
-  can be in several sets. Its sets show as numbers in the photo's top-left
+  the "Marked for deletion only" filter lists them. The keys **0** to **9**
+  and **Q W E A S D** put the photo in one of 16 sets (R is skipped:
+  Streamlit keeps R and C for itself), and the same key takes it out again;
+  a photo can be in several sets. Its sets show as numbers in the photo's top-left
   corner (click one to take the photo out) and in the dialog's **Sets** tab,
   where they can also be clicked on and off. Sets go in the `set_members`
   table, with the local time each photo was added. Step to the previous or
@@ -255,7 +256,7 @@ Stop it with Ctrl+C. In VS Code, the **Streamlit UI** debug configuration in
   the gallery behind moves to that page when you close it. Similar photos are labelled by pHash distance (of 64 bits):
   Identical (0–2), Very similar (3–8) and Similar (9–14); all of them share
   at least 25% of their tags.
-- **Sets:** ten numbered sets (0 to 9), like albums, except that a photo can
+- **Sets:** 16 sets (keys 0 to 9, then Q W E A S D), like albums, except that a photo can
   be in several. Under the app's tabs is a row of tabs, one per set, each
   with its name and how many photos it holds; click one to open it, and
   double-click it to rename it (Enter or clicking away saves, Escape cancels,

@@ -631,24 +631,32 @@ def _with_preview(tmp_path: Path, i: int = 0) -> PhotoRecord:
     return _record(i).model_copy(update={"preview_path": preview})
 
 
-def test_alt_and_a_digit_adds_to_a_set_and_again_removes(tmp_path: Path) -> None:
+def test_a_digit_key_adds_to_a_set_and_again_removes(tmp_path: Path) -> None:
     record = _with_preview(tmp_path)
     library = FakePhotoLibrary([record])
     app = _app(library)
 
     app.button(key=open_button_key(record.path)).click().run()
-    for number in range(10):  # every set has its shortcut, in or not
-        assert app.button(key=set_button_key(number, False)).proto.shortcut.lower() == (
-            f"alt+{number}"
-        )
+    # Every set has its key, in or not: 0 to 9, then Q W E A S D.
+    shortcuts = [
+        app.button(key=set_button_key(n, False)).proto.shortcut.lower()
+        for n in range(16)
+    ]
+    assert "".join(shortcuts) == "0123456789qweasd"
     app.button(key=set_button_key(3, False)).click().run()
     app.button(key=set_button_key(7, False)).click().run()
     assert library.sets_of(record.path) == {3, 7}
 
     # The dialog stays open; the same shortcut now takes it out again.
-    assert app.button(key=set_button_key(3, True)).proto.shortcut.lower() == "alt+3"
+    assert app.button(key=set_button_key(3, True)).proto.shortcut.lower() == "3"
     app.button(key=set_button_key(3, True)).click().run()
     assert library.sets_of(record.path) == {7}
+
+    # A letter set: E is set 12, and its chip on the photo reads "E".
+    app.button(key=set_button_key(12, False)).click().run()
+    assert library.sets_of(record.path) == {7, 12}
+    chip = app.button(key=set_button_key(12, True))
+    assert (chip.label, chip.proto.shortcut.lower()) == ("E", "e")
 
 
 def test_the_details_sets_tab_lists_and_changes_the_sets(tmp_path: Path) -> None:
@@ -707,7 +715,8 @@ def test_the_set_tabs_show_each_sets_name_and_size() -> None:
     app = _app(library)
 
     tabs = _set_tabs(app)["tabs"]
-    assert [t["number"] for t in tabs] == list(range(10))
+    assert [t["number"] for t in tabs] == list(range(16))
+    assert (tabs[10]["title"], tabs[15]["title"]) == ("Set Q", "Set D")
     assert (tabs[0]["title"], tabs[0]["count"]) == ("Set 0", 0)
     assert (tabs[3]["title"], tabs[3]["name"], tabs[3]["count"]) == (
         "Birthdays",

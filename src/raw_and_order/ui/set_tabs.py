@@ -18,6 +18,7 @@ from typing import Any
 import streamlit as st
 
 from raw_and_order.db.set_repository import MAX_NAME_LENGTH
+from raw_and_order.ui.formatting import set_label
 
 _HTML = """<div class="strip" role="tablist" aria-label="Sets"></div>"""
 
@@ -144,7 +145,7 @@ class SetTab:
     """One tab in the row.
 
     Attributes:
-        number: The set's number, 0 to 9.
+        number: The set's number, 0 to 15.
         name: The name given to the set, or "" if none.
         count: How many photos it holds.
     """
@@ -158,11 +159,11 @@ class SetTab:
         return {
             "number": self.number,
             "name": self.name,
-            "title": self.name or f"Set {self.number}",
-            "placeholder": f"Set {self.number}",
+            "title": self.name or f"Set {set_label(self.number)}",
+            "placeholder": f"Set {set_label(self.number)}",
             "count": self.count,
-            "hint": f"Double-click to rename · Alt+{self.number} in the photo "
-            "details adds or removes a photo",
+            "hint": f"Double-click to rename · the {set_label(self.number)} key "
+            "in the photo details adds or removes a photo",
         }
 
 

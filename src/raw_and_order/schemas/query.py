@@ -43,7 +43,7 @@ class PhotoQuery(BaseModel):
         default=False, description="Only photos marked for deletion in the details."
     )
     in_set: int | None = Field(
-        default=None, ge=0, le=9, description="Only photos in this set (0 to 9)."
+        default=None, ge=0, le=15, description="Only photos in this set (0 to 15)."
     )
     annotated_by: tuple[str, ...] = ()
     sort: SortOrder = SortOrder.CAPTURED_NEWEST

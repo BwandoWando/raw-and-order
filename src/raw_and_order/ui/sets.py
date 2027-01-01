@@ -1,7 +1,7 @@
 """Sets tab: a row of tabs for the ten sets, then the chosen set.
 
 Sets work like albums, except that one photo can be in several. Photos are
-added and removed in the photo details (Alt+0 to Alt+9). Under the app's
+added and removed in the photo details (one key per set). Under the app's
 tabs, one tab per set (``ui/set_tabs.py``) shows its name and size; a click
 opens it and a double-click renames it. Below, the set's photos fill the left,
 in the same grid as the gallery with its sort and page size, and its name and
@@ -16,7 +16,7 @@ import streamlit as st
 
 from raw_and_order.db.set_repository import MAX_DESCRIPTION_LENGTH, SET_NUMBERS
 from raw_and_order.schemas.query import PhotoQuery, SortOrder
-from raw_and_order.ui.formatting import escape_markdown, set_title
+from raw_and_order.ui.formatting import escape_markdown, set_label, set_title
 from raw_and_order.ui.gallery import (
     GridScope,
     chosen_page_size,
@@ -86,7 +86,10 @@ def render_sets(library: PhotoLibrary) -> None:
         sort = chosen_sort(SortOrder.CAPTURED_NEWEST)
         query = set_query(chosen, sort, chosen_page_size())
         if not render_grid(query, library, SETS_GRID, current_tab() is Tab.SETS):
-            st.info(f"{title} is empty. Open a photo and press Alt+{chosen} to add it.")
+            st.info(
+                f"{title} is empty. Open a photo and press "
+                f"{set_label(chosen)} to add it."
+            )
 
 
 def _about(number: int, title: str, size: int, library: PhotoLibrary) -> None:
