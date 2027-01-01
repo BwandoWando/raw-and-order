@@ -130,3 +130,24 @@ def test_set_names_are_checked(sets: SqlAlchemySetRepository) -> None:
         sets.rename_set(10, "Nope")
     with pytest.raises(PersistenceError, match="at most 100"):
         sets.rename_set(1, "x" * 101)
+
+
+def test_sets_can_be_described(sets: SqlAlchemySetRepository) -> None:
+    assert sets.set_description(2) == ""
+
+    sets.describe_set(2, "  Summer trip \n")
+    sets.rename_set(2, "Trips")
+    assert sets.set_description(2) == "Summer trip"
+    assert sets.set_names() == {2: "Trips"}
+
+    sets.rename_set(2, "")  # the description stays without a name
+    assert sets.set_names() == {}
+    assert sets.set_description(2) == "Summer trip"
+
+    sets.describe_set(2, "")
+    assert sets.set_description(2) == ""
+
+
+def test_set_descriptions_are_checked(sets: SqlAlchemySetRepository) -> None:
+    with pytest.raises(PersistenceError, match="at most 2000"):
+        sets.describe_set(1, "x" * 2001)

@@ -192,6 +192,14 @@ class CachedPhotoLibrary:
         """Name set ``number``; a blank name takes its name away."""
         self._sets.rename_set(number, name)
 
+    def set_description(self, number: int) -> str:
+        """Return set ``number``'s description (not cached)."""
+        return self._sets.set_description(number)
+
+    def describe_set(self, number: int, description: str) -> None:
+        """Give set ``number`` a description; a blank one removes it."""
+        self._sets.describe_set(number, description)
+
     def preference(self, key: str) -> str | None:
         """Return the remembered choice saved under ``key`` (not cached)."""
         return self._preferences.preference(key)

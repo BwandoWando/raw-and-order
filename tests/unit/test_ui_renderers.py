@@ -4,6 +4,7 @@ import json
 import re
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from PIL import Image
 from streamlit.testing.v1 import AppTest
@@ -42,7 +43,7 @@ from raw_and_order.ui.gallery import (
 from raw_and_order.ui.library import PhotoLibrary
 from raw_and_order.ui.navigation import TABS_KEY, Tab
 from raw_and_order.ui.set_marks import pills_key, set_button_key
-from raw_and_order.ui.sets import CHOSEN_SET_KEY, SETS_GRID, name_key
+from raw_and_order.ui.sets import CHOSEN_SET_KEY, SETS_GRID, description_key
 from raw_and_order.ui.tags import cluster_open_key, tags_to_show
 from tests.fakes import SAMPLE_ANNOTATION, FakePhotoLibrary
 
@@ -630,7 +631,7 @@ def _with_preview(tmp_path: Path, i: int = 0) -> PhotoRecord:
     return _record(i).model_copy(update={"preview_path": preview})
 
 
-def test_ctrl_and_a_digit_adds_to_a_set_and_again_removes(tmp_path: Path) -> None:
+def test_alt_and_a_digit_adds_to_a_set_and_again_removes(tmp_path: Path) -> None:
     record = _with_preview(tmp_path)
     library = FakePhotoLibrary([record])
     app = _app(library)
@@ -638,14 +639,14 @@ def test_ctrl_and_a_digit_adds_to_a_set_and_again_removes(tmp_path: Path) -> Non
     app.button(key=open_button_key(record.path)).click().run()
     for number in range(10):  # every set has its shortcut, in or not
         assert app.button(key=set_button_key(number, False)).proto.shortcut.lower() == (
-            f"ctrl+{number}"
+            f"alt+{number}"
         )
     app.button(key=set_button_key(3, False)).click().run()
     app.button(key=set_button_key(7, False)).click().run()
     assert library.sets_of(record.path) == {3, 7}
 
     # The dialog stays open; the same shortcut now takes it out again.
-    assert app.button(key=set_button_key(3, True)).proto.shortcut.lower() == "ctrl+3"
+    assert app.button(key=set_button_key(3, True)).proto.shortcut.lower() == "alt+3"
     app.button(key=set_button_key(3, True)).click().run()
     assert library.sets_of(record.path) == {7}
 
@@ -666,6 +667,13 @@ def test_the_details_sets_tab_lists_and_changes_the_sets(tmp_path: Path) -> None
     assert any("In sets 4 and 6" in c.value for c in app.caption)
 
 
+def _set_tabs(app: AppTest) -> dict[str, Any]:
+    """The data the row of set tabs was drawn with."""
+    (strip,) = app.get("bidi_component")
+    data: dict[str, Any] = json.loads(strip.proto.json)
+    return data
+
+
 def test_the_sets_tab_shows_the_chosen_set() -> None:
     records = [_record(i) for i in range(4)]
     library = FakePhotoLibrary(records)
@@ -677,34 +685,65 @@ def test_the_sets_tab_shows_the_chosen_set() -> None:
         return [b.label for b in app.button if (b.key or "").startswith(prefix)]
 
     # The first set with photos is shown, each tile naming its sets.
-    assert app.radio(key=CHOSEN_SET_KEY).value == 2
+    assert _set_tabs(app)["chosen"] == 2
     assert set_tiles() == [
         "Open details for IMG_1.DNG, in set 2",
         "Open details for IMG_3.DNG, in sets 2 and 5",
     ]
-    app.radio(key=CHOSEN_SET_KEY).set_value(5).run()
+    app.session_state[CHOSEN_SET_KEY] = 5  # as a click on the tab does
+    app.run()
     assert set_tiles() == ["Open details for IMG_3.DNG, in sets 2 and 5"]
-    app.radio(key=CHOSEN_SET_KEY).set_value(0).run()
+    app.session_state[CHOSEN_SET_KEY] = 0
+    app.run()
     assert set_tiles() == []
     assert any("Set 0 is empty" in i.value for i in app.info)
 
 
-def test_sets_are_listed_with_their_names_and_can_be_renamed() -> None:
+def test_the_set_tabs_show_each_sets_name_and_size() -> None:
     records = [_record(i) for i in range(2)]
     library = FakePhotoLibrary(records)
-    library.sets = {records[0].path: {3}}
+    library.sets = {records[0].path: {3}, records[1].path: {3}}
+    library.set_titles = {3: "Birthdays"}
     app = _app(library)
 
-    options = app.radio(key=CHOSEN_SET_KEY).options
-    assert options[0] == "Set 0 :gray[· 0]"
-    assert options[3] == "Set 3 :gray[· 1]"
+    tabs = _set_tabs(app)["tabs"]
+    assert [t["number"] for t in tabs] == list(range(10))
+    assert (tabs[0]["title"], tabs[0]["count"]) == ("Set 0", 0)
+    assert (tabs[3]["title"], tabs[3]["name"], tabs[3]["count"]) == (
+        "Birthdays",
+        "Birthdays",
+        2,
+    )
+    assert any(h.value == "Birthdays" for h in app.subheader)
 
-    app.text_input(key=name_key(3)).input("  Birthdays ").run()
-    assert library.set_names() == {3: "Birthdays"}
-    assert app.radio(key=CHOSEN_SET_KEY).options[3] == ("Birthdays :gray[· set 3 · 1]")
 
-    app.text_input(key=name_key(3)).input("").run()  # blank: back to "Set 3"
+def test_renaming_a_tab_saves_the_name_and_opens_that_set() -> None:
+    def script(library: "PhotoLibrary", name: str) -> None:  # runs standalone
+        import streamlit as st
+
+        from raw_and_order.ui.sets import CHOSEN_SET_KEY, rename_set
+
+        rename_set(library, 4, name)  # what the tab's rename event calls
+        st.text(str(st.session_state[CHOSEN_SET_KEY]))
+
+    library = FakePhotoLibrary()
+    app = AppTest.from_function(script, args=(library, "  Trips "))
+    app.run()
+    assert library.set_names() == {4: "Trips"}
+    assert app.text[0].value == "4"  # that set is now shown
+
+    AppTest.from_function(script, args=(library, "")).run()  # blank: "Set 4"
     assert library.set_names() == {}
+
+
+def test_the_set_description_is_edited_beside_the_photos() -> None:
+    library = FakePhotoLibrary([_record(0)])
+    library.set_descriptions = {0: "Old"}
+    app = _app(library)
+
+    assert app.text_area(key=description_key(0)).value == "Old"
+    app.text_area(key=description_key(0)).input("Summer 2026, Ricoh GR").run()
+    assert library.set_description(0) == "Summer 2026, Ricoh GR"
 
 
 def test_the_gallery_remembers_the_last_sort_and_page_size() -> None:

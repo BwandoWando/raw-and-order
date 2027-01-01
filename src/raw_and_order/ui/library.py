@@ -101,6 +101,14 @@ class PhotoLibrary(Protocol):
         """Name set ``number``; a blank name takes its name away."""
         ...
 
+    def set_description(self, number: int) -> str:
+        """Return set ``number``'s description, or "" if it has none."""
+        ...
+
+    def describe_set(self, number: int, description: str) -> None:
+        """Give set ``number`` a description; a blank one removes it."""
+        ...
+
     def preference(self, key: str) -> str | None:
         """Return the remembered choice saved under ``key``, or ``None``."""
         ...

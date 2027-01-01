@@ -208,6 +208,7 @@ class FakePhotoLibrary:
         self.trashed: set[Path] = set()
         self.sets: dict[Path, set[int]] = {}
         self.set_titles: dict[int, str] = {}
+        self.set_descriptions: dict[int, str] = {}
         self.preferences: dict[str, str] = {}
         self.refreshes = 0
 
@@ -313,6 +314,15 @@ class FakePhotoLibrary:
             self.set_titles[number] = name.strip()
         else:
             self.set_titles.pop(number, None)
+
+    def set_description(self, number: int) -> str:
+        return self.set_descriptions.get(number, "")
+
+    def describe_set(self, number: int, description: str) -> None:
+        if description.strip():
+            self.set_descriptions[number] = description.strip()
+        else:
+            self.set_descriptions.pop(number, None)
 
     def preference(self, key: str) -> str | None:
         return self.preferences.get(key)

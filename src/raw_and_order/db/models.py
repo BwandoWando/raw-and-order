@@ -149,16 +149,20 @@ class SetMemberRow(Base):
     added_at: Mapped[datetime] = mapped_column(DateTime)
 
 
-class SetNameRow(Base):
-    """The name given to one of the numbered sets; unnamed sets have no row."""
+class SetDetailRow(Base):
+    """The name and description given to one of the numbered sets.
 
-    __tablename__ = "set_names"
+    A set with neither has no row, and is shown as "Set <n>".
+    """
+
+    __tablename__ = "set_details"
     __table_args__ = (
         CheckConstraint("set_number BETWEEN 0 AND 9", name="set_number_range"),
     )
 
     set_number: Mapped[int] = mapped_column(Integer, primary_key=True)
-    name: Mapped[str] = mapped_column(String(100))
+    name: Mapped[str | None] = mapped_column(String(100))
+    description: Mapped[str | None] = mapped_column(Text)
 
 
 class PreferenceRow(Base):

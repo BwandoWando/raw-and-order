@@ -1,10 +1,10 @@
 """Sets: ten numbered groups (0 to 9) that photos are placed in.
 
 Like albums, except that one photo can be in several sets at once. The photo
-details add and remove photos (Ctrl+0 to Ctrl+9); the Sets tab shows each
+details add and remove photos (Alt+0 to Alt+9); the Sets tab shows each
 set and renames it; the catalog's ``in_set`` filter reads the same
-``set_members`` table. Names live in ``set_names``; an unnamed set is just
-"Set <n>".
+``set_members`` table. Names and descriptions live in ``set_details``; an
+unnamed set is just "Set <n>".
 """
 
 from collections import defaultdict
@@ -17,11 +17,12 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from raw_and_order.db.errors import database_errors
-from raw_and_order.db.models import PhotoRow, SetMemberRow, SetNameRow
+from raw_and_order.db.models import PhotoRow, SetDetailRow, SetMemberRow
 from raw_and_order.exceptions import PersistenceError
 
 SET_NUMBERS = range(10)  # the sets, 0 to 9, one per digit key
-MAX_NAME_LENGTH = 100  # the set_names.name column's size
+MAX_NAME_LENGTH = 100  # the set_details.name column's size
+MAX_DESCRIPTION_LENGTH = 2000
 
 
 class SetStore(Protocol):
@@ -52,6 +53,14 @@ class SetStore(Protocol):
 
     def rename_set(self, number: int, name: str) -> None:
         """Name set ``number``; a blank name takes its name away."""
+        ...
+
+    def set_description(self, number: int) -> str:
+        """Return set ``number``'s description, or "" if it has none."""
+        ...
+
+    def describe_set(self, number: int, description: str) -> None:
+        """Give set ``number`` a description; a blank one removes it."""
         ...
 
 
@@ -136,9 +145,10 @@ class SqlAlchemySetRepository:
         Raises:
             PersistenceError: If the query fails.
         """
-        query = select(SetNameRow.set_number, SetNameRow.name)
+        query = select(SetDetailRow.set_number, SetDetailRow.name)
         with database_errors("read set names"), self._session_factory() as session:
-            return {number: name for number, name in session.execute(query).all()}
+            rows = session.execute(query).all()
+        return {number: name for number, name in rows if name}
 
     def rename_set(self, number: int, name: str) -> None:
         """Name set ``number``, trimmed; a blank name takes its name away.
@@ -147,19 +157,48 @@ class SqlAlchemySetRepository:
             PersistenceError: If ``number`` is not 0 to 9, the name is longer
                 than :data:`MAX_NAME_LENGTH` or the write fails.
         """
-        _check_number(number)
-        name = name.strip()
-        if len(name) > MAX_NAME_LENGTH:
-            raise PersistenceError(
-                f"A set name can have at most {MAX_NAME_LENGTH} characters"
-            )
+        self._update(number, name=_trimmed(name, MAX_NAME_LENGTH, "name"))
+
+    def set_description(self, number: int) -> str:
+        """Return set ``number``'s description, or "" if it has none.
+
+        Raises:
+            PersistenceError: If the query fails.
+        """
+        query = select(SetDetailRow.description).where(
+            SetDetailRow.set_number == number
+        )
         with (
-            database_errors(f"rename set {number}"),
+            database_errors("read a set description"),
+            self._session_factory() as session,
+        ):
+            return session.scalar(query) or ""
+
+    def describe_set(self, number: int, description: str) -> None:
+        """Give set ``number`` a description, trimmed; a blank one removes it.
+
+        Raises:
+            PersistenceError: If ``number`` is not 0 to 9, the description is
+                longer than :data:`MAX_DESCRIPTION_LENGTH` or the write fails.
+        """
+        text = _trimmed(description, MAX_DESCRIPTION_LENGTH, "description")
+        self._update(number, description=text)
+
+    def _update(self, number: int, **values: str | None) -> None:
+        """Set columns of set ``number``'s row; a row left empty is deleted."""
+        _check_number(number)
+        with (
+            database_errors(f"update set {number}"),
             self._session_factory.begin() as session,
         ):
-            session.execute(delete(SetNameRow).where(SetNameRow.set_number == number))
-            if name:
-                session.add(SetNameRow(set_number=number, name=name))
+            row = session.get(SetDetailRow, number) or SetDetailRow(set_number=number)
+            for column, value in values.items():
+                setattr(row, column, value)
+            if row.name is None and row.description is None:
+                if row in session:
+                    session.delete(row)
+            else:
+                session.add(row)
 
 
 def _add(session: Session, photo_id: int, number: int, when: datetime) -> None:
@@ -184,3 +223,11 @@ def _check_number(number: int) -> None:
     """Raise if ``number`` is not one of the sets (0 to 9)."""
     if number not in SET_NUMBERS:
         raise PersistenceError(f"There is no set {number}; sets are 0 to 9")
+
+
+def _trimmed(text: str, limit: int, what: str) -> str | None:
+    """``text`` without surrounding spaces, ``None`` if blank; checks its length."""
+    text = text.strip()
+    if len(text) > limit:
+        raise PersistenceError(f"A set {what} can have at most {limit} characters")
+    return text or None

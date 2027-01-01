@@ -238,7 +238,7 @@ Stop it with Ctrl+C. In VS Code, the **Streamlit UI** debug configuration in
   photo for deletion (red); click or press again to unmark, so pressing
   Delete twice leaves it as it was. Marks go in the `trash` table, also with
   the local time; they are only marks, and no file or photo row is deleted;
-  the "Marked for deletion only" filter lists them. **Ctrl+0** to **Ctrl+9**
+  the "Marked for deletion only" filter lists them. **Alt+0** to **Alt+9**
   put the photo in set 0 to 9, and the same keys take it out again; a photo
   can be in several sets. Its sets show as numbers in the photo's top-left
   corner (click one to take the photo out) and in the dialog's **Sets** tab,
@@ -256,13 +256,15 @@ Stop it with Ctrl+C. In VS Code, the **Streamlit UI** debug configuration in
   Identical (0–2), Very similar (3–8) and Similar (9–14); all of them share
   at least 25% of their tags.
 - **Sets:** ten numbered sets (0 to 9), like albums, except that a photo can
-  be in several. The view is split: the sets are listed on the left, each
-  with its name and how many photos it holds; pick one to see its photos on
-  the right, in the same grid as the Gallery, with the Gallery's sort and
-  page size. Click one to open the details, which step through that set.
-  Rename a set in the **Name** box above its photos (press Enter; clear it
-  to go back to "Set 3"); names are kept in the `set_names` table and shown
-  in the photo details too. The sidebar filters do not apply: a set always
+  be in several. Under the app's tabs is a row of tabs, one per set, each
+  with its name and how many photos it holds; click one to open it, and
+  double-click it to rename it (Enter or clicking away saves, Escape cancels,
+  a blank name goes back to "Set 3"). Below, the set's photos fill the left,
+  in the same grid as the Gallery with the Gallery's sort and page size, and
+  its name and a **Description** box (saved when you click away) sit on the
+  right. Names and descriptions are kept in the `set_details` table; names
+  also show in the photo details. Click a photo to open the details, which
+  step through that set. The sidebar filters do not apply: a set always
   shows all its photos.
 - **Tags:** a network of the most-used tags (20–100). Bubble size is the number
   of photos; lines join tags that often appear together (Jaccard overlap above

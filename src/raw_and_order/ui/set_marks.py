@@ -1,7 +1,7 @@
-"""Set membership in the photo details: Ctrl+0 to Ctrl+9, and the Sets panel.
+"""Set membership in the photo details: Alt+0 to Alt+9, and the Sets panel.
 
 Over the photo's top-left corner, one button per set (0 to 9) adds the photo
-to that set or removes it, also by Ctrl and the set's digit. The sets the
+to that set or removes it, also by Alt and the set's digit. The sets the
 photo is in show there as round numbers (a click removes it); the others'
 buttons are hidden but keep their shortcuts. They sit on the photo, not in
 a details tab, so the shortcuts work whichever tab is open.
@@ -74,12 +74,12 @@ SET_CSS = f"""
 
 
 def set_shortcut(number: int) -> str:
-    """The keyboard shortcut of set ``number``: Ctrl and its digit."""
-    return f"Ctrl+{number}"
+    """The keyboard shortcut of set ``number``: Alt and its digit."""
+    return f"Alt+{number}"
 
 
 def set_toggles(path: Path, library: PhotoLibrary) -> None:
-    """One button per set over the photo: Ctrl+<digit>, or a click, toggles it.
+    """One button per set over the photo: Alt+<digit>, or a click, toggles it.
 
     Buttons of the sets the photo is in show as round numbers; the others
     are hidden (only their shortcuts work), so the corner stays clear.
@@ -129,7 +129,7 @@ def sets_panel(path: Path, library: PhotoLibrary) -> None:
         label_visibility="collapsed",
     )
     st.caption(
-        f"{sets_label(member_of)}. Press Ctrl+0 to Ctrl+9 to add this photo to "
+        f"{sets_label(member_of)}. Press Alt+0 to Alt+9 to add this photo to "
         "a set; press it again to remove it."
     )
 
