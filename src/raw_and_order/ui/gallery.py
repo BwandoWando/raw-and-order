@@ -533,6 +533,15 @@ def page_window(page: int, pages: int, size: int = PAGE_WINDOW) -> range:
     return range(first, min(pages, first + size - 1) + 1)
 
 
+def end_buttons(window: range, pages: int) -> tuple[bool, bool]:
+    """Whether page 1 and the last page need their own buttons.
+
+    Each gets one only when ``window`` (the row of page numbers) leaves it
+    out, so no number shows twice.
+    """
+    return window.start > 1, window.stop <= pages
+
+
 def page_button_key(page: int, scope: GridScope = GALLERY) -> str:
     """Stable key of the button for page ``page`` (not the current page)."""
     return f"{PAGE_KEY_PREFIX}{scope.infix()}{page}"
@@ -542,8 +551,8 @@ def _pager(page: int, pages: int, scope: GridScope, arrow_keys: bool) -> None:
     """Arrows either side of a row of page numbers, the current one filled.
 
     Page 1 sits left of the back arrow and the last page right of the
-    forward arrow, always shown (off while on that page), so either end is
-    one click away. The arrows are also the left and right arrow keys if
+    forward arrow, unless the row already shows them, so either end is one
+    click away. The arrows are also the left and right arrow keys if
     ``arrow_keys``. While the photo details are open the arrow keys step
     photos instead, so these shortcuts are off then (Streamlit would fire
     both). A thumbnail click opens the details in its callback, before the
@@ -553,6 +562,8 @@ def _pager(page: int, pages: int, scope: GridScope, arrow_keys: bool) -> None:
         return
     st.html(pager_css(getattr(st.context.theme, "type", None), scope))
     keys_free = arrow_keys and not details_open()
+    window = page_window(page, pages)
+    first, last = end_buttons(window, pages)
     with st.container(
         key=scope.key(PAGER_KEY),
         horizontal=True,
@@ -560,9 +571,10 @@ def _pager(page: int, pages: int, scope: GridScope, arrow_keys: bool) -> None:
         vertical_alignment="center",
         gap="xsmall",
     ):
-        _end(GalleryKey.FIRST, 1, page, scope)
+        if first:
+            _end(GalleryKey.FIRST, 1, scope)
         _arrow(GalleryKey.PREVIOUS, page - 1, page <= 1, scope, keys_free)
-        for number in page_window(page, pages):
+        for number in window:
             current = number == page
             st.button(
                 str(number),
@@ -576,14 +588,15 @@ def _pager(page: int, pages: int, scope: GridScope, arrow_keys: bool) -> None:
                 args=(scope, number),
             )
         _arrow(GalleryKey.NEXT, page + 1, page >= pages, scope, keys_free)
-        _end(GalleryKey.LAST, pages, page, scope)
+        if last:
+            _end(GalleryKey.LAST, pages, scope)
 
 
 _ENDS = {GalleryKey.FIRST: "First page", GalleryKey.LAST: "Last page"}
 
 
-def _end(key: GalleryKey, target: int, page: int, scope: GridScope) -> None:
-    """A numbered button for the first or last page, off while on it."""
+def _end(key: GalleryKey, target: int, scope: GridScope) -> None:
+    """A numbered button for the first or last page."""
     st.button(
         str(target),
         key=scope.key(key),
@@ -591,7 +604,6 @@ def _end(key: GalleryKey, target: int, page: int, scope: GridScope) -> None:
         help=_ENDS[key],
         on_click=_go,
         args=(scope, target),
-        disabled=page == target,
     )
 
 

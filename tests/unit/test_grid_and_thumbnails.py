@@ -14,6 +14,7 @@ from raw_and_order.ui.gallery import (
     CURRENT_PAGE_COLOURS,
     GALLERY,
     GridScope,
+    end_buttons,
     open_button_key,
     open_label,
     page_window,
@@ -152,6 +153,21 @@ def test_page_window_keeps_ten_numbers_around_the_page(
 
     assert window == expected
     assert page in window
+
+
+@pytest.mark.parametrize(
+    ("page", "pages", "expected"),
+    [
+        (17, 512, (True, True)),  # 1 <- 12..21 -> 512
+        (3, 512, (False, True)),  # 1 is in the row 1..10
+        (510, 512, (True, False)),  # 512 is in the row 503..512
+        (3, 5, (False, False)),  # every page fits in the row
+    ],
+)
+def test_end_buttons_only_for_pages_missing_from_the_row(
+    page: int, pages: int, expected: tuple[bool, bool]
+) -> None:
+    assert end_buttons(page_window(page, pages), pages) == expected
 
 
 def test_the_current_page_inverts_with_the_theme() -> None:
