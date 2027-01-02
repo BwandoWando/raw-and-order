@@ -184,7 +184,7 @@ raw-and-order process /path/to/photos                     # process new and chan
 raw-and-order process /path/to/photos --reprocess         # process everything again
 raw-and-order process /path/to/photos --reprocess-failed  # retry only logged failures
 raw-and-order process /path/to/photos --reread-exif       # refresh EXIF of stored photos (no LLM)
-raw-and-order process /path/to/photos --max-photos 1500   # up to 1500 photos this run (max 5000)
+raw-and-order process /path/to/photos --max-photos 1500   # up to 1500 photos this run (max 10000)
 raw-and-order process /path/to/photos --chunk-size 10     # save every 10 photos
 raw-and-order process /path/to/photos --skip-model-check  # skip the startup LLM check
 raw-and-order rehash                                      # recompute similar-photo hashes (no LLM)
@@ -317,8 +317,8 @@ All settings come from environment variables or `.env`
 | `LLM__MAX_RETRIES` | `3` | Total tries per request on transient provider errors, the first included (`1` = no retry) |
 | `LLM__MAX_OUTPUT_FIX_ATTEMPTS` | `2` | Total tries to get output that matches the annotation schema, the first included |
 | **Runs** | | |
-| `MAX_PHOTOS_PER_RUN` | `500` | Process at most this many photos per run, first by path; the rest wait for the next run (1–5000; `--max-photos`) |
-| `CHUNK_SIZE` | `25` | Photos processed and saved together; an interruption loses at most one chunk (1–5000; `--chunk-size`) |
+| `MAX_PHOTOS_PER_RUN` | `500` | Process at most this many photos per run, first by path; the rest wait for the next run (1–10000; `--max-photos`) |
+| `CHUNK_SIZE` | `25` | Photos processed and saved together; an interruption loses at most one chunk (1–10000; `--chunk-size`) |
 | `MAX_CONSECUTIVE_FAILURES` | `10` | Stop a run after this many annotation failures in a row (`0` = never) |
 | `MAX_TAGS` | `20` | Most tags the LLM may give one photo (1–50); sets both the prompt and the validation |
 | `DATE_SOURCES` | `exif_original,xmp,exif_create,filename` | Capture-date sources, in order |
@@ -453,7 +453,7 @@ raw-and-order process /path/to/photos                # 4. start processing again
 ```
 
 Each run handles up to `MAX_PHOTOS_PER_RUN` photos (`--max-photos`, up to
-5000); run the same command again to continue.
+10000); run the same command again to continue.
 
 ## Why I made this
 
