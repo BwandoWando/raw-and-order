@@ -118,6 +118,8 @@ class GalleryKey(StrEnum):
     PAGE_QUERY = "g_signature"  # the query the page number belongs to
     PREVIOUS = "g_prev"
     NEXT = "g_next"
+    FIRST = "g_first"
+    LAST = "g_last"
 
 
 # The current page is a filled circle in the text colour, with the page
@@ -539,11 +541,13 @@ def page_button_key(page: int, scope: GridScope = GALLERY) -> str:
 def _pager(page: int, pages: int, scope: GridScope, arrow_keys: bool) -> None:
     """Arrows either side of a row of page numbers, the current one filled.
 
-    The arrows are also the left and right arrow keys if ``arrow_keys``.
-    While the photo details are open the arrow keys step photos instead, so
-    these shortcuts are off then (Streamlit would fire both). A thumbnail
-    click opens the details in its callback, before the run, so that is
-    already known here.
+    Page 1 sits left of the back arrow and the last page right of the
+    forward arrow, always shown (off while on that page), so either end is
+    one click away. The arrows are also the left and right arrow keys if
+    ``arrow_keys``. While the photo details are open the arrow keys step
+    photos instead, so these shortcuts are off then (Streamlit would fire
+    both). A thumbnail click opens the details in its callback, before the
+    run, so that is already known here.
     """
     if pages <= 1:
         return
@@ -556,6 +560,7 @@ def _pager(page: int, pages: int, scope: GridScope, arrow_keys: bool) -> None:
         vertical_alignment="center",
         gap="xsmall",
     ):
+        _end(GalleryKey.FIRST, 1, page, scope)
         _arrow(GalleryKey.PREVIOUS, page - 1, page <= 1, scope, keys_free)
         for number in page_window(page, pages):
             current = number == page
@@ -571,6 +576,23 @@ def _pager(page: int, pages: int, scope: GridScope, arrow_keys: bool) -> None:
                 args=(scope, number),
             )
         _arrow(GalleryKey.NEXT, page + 1, page >= pages, scope, keys_free)
+        _end(GalleryKey.LAST, pages, page, scope)
+
+
+_ENDS = {GalleryKey.FIRST: "First page", GalleryKey.LAST: "Last page"}
+
+
+def _end(key: GalleryKey, target: int, page: int, scope: GridScope) -> None:
+    """A numbered button for the first or last page, off while on it."""
+    st.button(
+        str(target),
+        key=scope.key(key),
+        type="tertiary",
+        help=_ENDS[key],
+        on_click=_go,
+        args=(scope, target),
+        disabled=page == target,
+    )
 
 
 _ARROWS = {  # arrow button: (label, icon, keyboard shortcut)

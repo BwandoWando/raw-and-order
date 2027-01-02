@@ -142,6 +142,21 @@ def test_page_size_and_pagination(app_with) -> None:  # type: ignore[no-untyped-
     assert "Showing 1–30 of 30 photos" in _captions(app)
 
 
+def test_first_and_last_page_buttons(app_with) -> None:  # type: ignore[no-untyped-def]
+    app = app_with(30)
+    first, last = app.button(key=GalleryKey.FIRST), app.button(key=GalleryKey.LAST)
+    assert (first.label, last.label) == ("1", "2")
+    assert first.disabled and not last.disabled
+
+    app.button(key=GalleryKey.LAST).click().run()
+    assert "Showing 25–30 of 30 photos" in _captions(app)
+    assert app.button(key=GalleryKey.LAST).disabled
+
+    app.button(key=GalleryKey.FIRST).click().run()
+    assert not app.exception
+    assert "Showing 1–24 of 30 photos" in _captions(app)
+
+
 def test_details_dialog_opens(app_with, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
     app = app_with(3)
 
